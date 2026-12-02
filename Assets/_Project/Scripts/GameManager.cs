@@ -15,9 +15,9 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance { get; private set; }
 
     [Header("Reglas")]
-    public int killsToWinRound = 10;
+    public int killsToWinRound = 7;
     public int roundsToWin = 2;          // Mejor de 3
-    public float respawnDelay = 5f;
+    public float respawnDelay = 4f;
     public int countdownSeconds = 3;
     public TeamId playerTeam = TeamId.Azul;
 
@@ -34,9 +34,9 @@ public class GameManager : MonoBehaviour
     public float goldPerSecond = 5f;     // Oro que todos ganan cada segundo mientras se juega
 
     [Header("Dificultad de la IA (1 a 6)")]
-    [Range(1, 6)] public int baseDifficulty = 3;   // Arena01: 3 · Arena02: 4 · Arena03: 5
-    public bool increasePerRound = true;            // +1 por cada ronda nueva
-    public int leadForExtraDifficulty = 2;          // Si el jugador saca esta ventaja en kills, +1
+    [Range(1, 6)] public int baseDifficulty = 2;   // Arena01: 2 · Arena02: 3 · Arena03: 4
+    public bool increasePerRound = false;           // +1 por cada ronda nueva (apagado: el evento recibe a jugadores nuevos)
+    public int leadForExtraDifficulty = 4;          // Si el jugador saca esta ventaja en kills, +1
     public List<ItemData> botItems = new List<ItemData>(); // Mejoras que los bots compran al final de cada ronda
 
     [Header("Supervivencia")]
@@ -601,7 +601,7 @@ public class GameManager : MonoBehaviour
         yield return StartCoroutine(StartRoundRoutine());
     }
 
-    // Los enemigos usan la dificultad actual; el bot aliado va un nivel más abajo
+    // Todos los bots usan la misma dificultad: el aliado ayuda tanto como pelean los enemigos
     void ApplyDifficulty()
     {
         int d = Difficulty;
@@ -613,8 +613,7 @@ public class GameManager : MonoBehaviour
             if (u == null) continue;
             BotController bot = u.GetComponent<BotController>();
             if (bot == null) continue;
-            bool ally = u.team == playerTeam && !IsVersus;
-            bot.ApplyDifficulty(ally ? Mathf.Max(1, d - 1) : d);
+            bot.ApplyDifficulty(d);
         }
 
         OnDifficultyChanged?.Invoke(d);

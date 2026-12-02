@@ -32,7 +32,7 @@ public class MainMenu : MonoBehaviour
     static readonly string[] StepTitles = { "MODO DE JUEGO", "PERSONAJE", "DIFICULTAD", "MAPA" };
     static readonly string[] ModeShort =
     {
-        "Tú y un aliado contra 2 bots. 10 kills ganan la ronda, mejor de 3.",
+        "Tú y un aliado contra 2 bots. 7 kills ganan la ronda, mejor de 3.",
         "Oleadas cada vez más fuertes. Tienes 3 vidas.",
         "Uno en cada orilla, en la misma PC. El jugador 2 usa las flechas o un mando.",
         "Memoriza el orden en que se encienden las runas y engánchalas igual. Cada nivel, una runa más.",
@@ -262,7 +262,7 @@ public class MainMenu : MonoBehaviour
             b.interactable = open;
             b.GetComponent<Image>().color = open ? LevelColors[i] : Locked;
             SetCard(b, $"Nivel {i + 1}\n<size=75%>{Niveles.Nombres[i]}</size>",
-                open ? $"{Niveles.Descripciones[i]}\nIA base: nivel {i + 3}" : $"BLOQUEADO\nGana el nivel {i} para abrirlo.", 40f);
+                open ? $"{Niveles.Descripciones[i]}\nIA base: nivel {i + 2}" : $"BLOQUEADO\nGana el nivel {i} para abrirlo.", 40f);
 
             Transform candado = b.transform.Find("Candado");
             if (candado == null && !open)

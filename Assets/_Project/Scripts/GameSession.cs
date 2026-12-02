@@ -18,7 +18,7 @@ public static class GameSession
     public static readonly string[] ModeNames = { "Clásico", "Supervivencia", "2 Jugadores", "Memoria" };
     public static readonly string[] ModeDescriptions =
     {
-        "Clásico: tú y un aliado contra 2 bots. 10 kills ganan la ronda, mejor de 3.",
+        "Clásico: tú y un aliado contra 2 bots. 7 kills ganan la ronda, mejor de 3.",
         "Supervivencia: oleadas cada vez más fuertes. Tienes 3 vidas. ¿Hasta qué oleada llegas?",
         "2 Jugadores en la misma PC. J2: flechas, punto = garfio, coma = red, guion = fase, M = escudo (o un mando).",
         "Memoria: las runas del río se encienden en un orden. Memorízalo y engánchalas con el garfio en el mismo orden.",
@@ -28,10 +28,10 @@ public static class GameSession
     {
         new CharacterInfo { name = "Guerrero", model = null, health = 100, speed = 6f, hookDamage = 35, hookCooldown = 3f,
             description = "Soldado del Cusco: 100 de vida, sin puntos débiles." },
-        new CharacterInfo { name = "Chasqui", model = "Modelo_Veloz", health = 75, speed = 7.5f, hookDamage = 30, hookCooldown = 2.4f,
-            description = "Mensajero del Inca: 75 de vida, muy rápido y con recarga corta." },
-        new CharacterInfo { name = "Orejón", model = "Modelo_Tanque", health = 150, speed = 5f, hookDamage = 45, hookCooldown = 3.4f,
-            description = "Noble guerrero: 150 de vida y garfio pesado, pero lento." },
+        new CharacterInfo { name = "Chasqui", model = "Modelo_Veloz", health = 80, speed = 7.0f, hookDamage = 30, hookCooldown = 2.8f,
+            description = "Mensajero del Inca: 80 de vida, muy rápido y con recarga corta." },
+        new CharacterInfo { name = "Orejón", model = "Modelo_Tanque", health = 165, speed = 5.5f, hookDamage = 45, hookCooldown = 3.1f,
+            description = "Noble guerrero: 165 de vida y garfio pesado, pero lento." },
     };
 
     public static GameMode Mode
