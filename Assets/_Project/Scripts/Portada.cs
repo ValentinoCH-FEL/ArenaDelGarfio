@@ -8,7 +8,7 @@ public static class Portada
 {
     const string Integrantes =
         "<size=80%><color=#F2BE3C>CREADO POR</color></size>\n" +
-        "Javier Josué Gómez";
+        "Javier Josué Gómez\nFelipe Valentino Calderón Hurtado";
 
     public static void Construir(Transform menu, TMP_FontAsset font)
     {

@@ -20,7 +20,7 @@ public class MainMenu : MonoBehaviour
         "<b>W A S D</b>  Moverse      <b>Mouse</b>  Apuntar\n" +
         "<b>Clic izquierdo / Q</b>  Garfio      <b>Clic derecho / E</b>  Red (deja quieto, sin daño)\n" +
         "<b>Espacio</b>  Fase (intocable 1.5 s)      <b>Rocas</b>  Cúbrete detrás: se rompen a garfiazos\n" +
-        "<b>B</b>  Tienda      <b>Esc</b>  Pausa      <b>V</b>  Control por voz\n\n" +
+        "<b>B</b>  Tienda      <b>Esc</b>  Pausa      <b>V</b>  Control por voz      <b>F11</b>  Pantalla completa / ventana\n\n" +
         "<color=#7CFC8A><b>Modos</b></color>  Historia (4 capítulos de la guerra real)  ·  Oleadas (3 vidas)  ·  Memoria (runas en orden)\n\n" +
         "<color=#F2BE3C><b>En línea</b></color>  Uno crea la sala y comparte el código; hasta 3 amigos lo escriben y pulsan Unirse.\n" +
         "<size=75%><color=#9AA6BD>Música: \"Thatched Villagers\" y \"Five Armies\" de Kevin MacLeod (incompetech.com), licencia CC BY 4.0</color></size>";
@@ -136,6 +136,7 @@ public class MainMenu : MonoBehaviour
                 Button b = FindButton(mainPanel.transform, order[i]);
                 if (b != null) Place(b, new Vector2(0f, -72f * i), new Vector2(460f, 62f));
             }
+            AddScreenButton(play);
             Move("TextoVolumen", -444f);
             Move("SliderVolumen", -484f);
 
@@ -151,6 +152,38 @@ public class MainMenu : MonoBehaviour
         welcomeText.outlineColor = Color.black;
         if (mainPanel != null) welcomeText.transform.SetSiblingIndex(mainPanel.transform.GetSiblingIndex());
         ShowWelcome();
+    }
+
+    // Botón chico arriba a la derecha: pantalla completa o modo ventana (también F11)
+    void AddScreenButton(Button template)
+    {
+        if (template == null) return;
+        TMP_Text label = null;
+        Button b = Clone(template, "Pantalla", Vector2.zero, Vector2.zero, () => { AudioManager.Play(Sfx.Click); PantallaModo.Alternar(); });
+        b.transform.SetParent(transform, false);
+        var rt = (RectTransform)b.transform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-24f, -24f);
+        rt.sizeDelta = new Vector2(300f, 54f);
+        label = b.GetComponentInChildren<TMP_Text>(true);
+        void Refrescar() { if (label != null) label.text = PantallaModo.Texto + "  (F11)"; }
+        if (label != null) { label.enableAutoSizing = false; label.fontSize = 24f; }
+        Refrescar();
+        PantallaModo.AlCambiar += Refrescar;
+        b.gameObject.AddComponent<AlDestruir>().Accion = () => PantallaModo.AlCambiar -= Refrescar;
+        StartCoroutine(RefrescarLuego(Refrescar));
+    }
+
+    // El cambio de pantalla se aplica al siguiente cuadro: se actualiza el texto un poco después
+    static System.Collections.IEnumerator RefrescarLuego(System.Action refrescar)
+    {
+        while (true) { yield return new WaitForSecondsRealtime(0.5f); refrescar(); }
+    }
+
+    class AlDestruir : MonoBehaviour
+    {
+        public System.Action Accion;
+        void OnDestroy() => Accion?.Invoke();
     }
 
     static Button AddMainButton(Button template, string name, string text, UnityAction onClick)

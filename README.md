@@ -2,7 +2,7 @@
 
 Videojuego de habilidad y estrategia en **pixel art**, hecho en **Unity 6 (6000.5.4f1)** y basado en una historia real del Perú: la **guerra civil inca (1529-1532)** entre los ejércitos de **Huáscar (Cusco)** y **Atahualpa (Quito)**. Dos bandos separados por un río: la única forma de atacar es lanzar el garfio, atrapar al enemigo y arrastrarlo a tu orilla.
 
-> **Versión 4.0:** modo Historia con 4 capítulos de la guerra real, Oleadas y Memoria; garfio de un golpe; de 2 a 4 jugadores en línea eligiendo bando; tutorial para nuevos; música en cada apartado.
+> **Versión 4.0:** modo Historia con 4 capítulos de la guerra real, Oleadas y Memoria; garfio de un golpe; de 2 a 4 jugadores en línea eligiendo bando; tutorial para nuevos; música en cada apartado; se abre en pantalla completa y se puede pasar a ventana.
 
 ![Nivel 1](Capturas/nivel1_pradera.jpg)
 
@@ -26,8 +26,8 @@ Personajes: **guerrero**, **chasqui** y **orejón**, en el bando azul (Cusco) y 
 
 Ve a **[Releases](../../releases/latest)** y descarga:
 
-- **ArenaDelGarfio_Instalador_v3.1.exe**: instalador (crea accesos directos y desinstalador).
-- **ArenaDelGarfio_Portable_v3.1.zip**: sin instalar; descomprime y abre `ArenaDelGarfio.exe`.
+- **ArenaDelGarfio_Instalador_v4.0.exe**: instalador (crea accesos directos y desinstalador).
+- **ArenaDelGarfio_Portable_v4.0.zip**: sin instalar; descomprime y abre `ArenaDelGarfio.exe`.
 
 > Windows puede mostrar "Windows protegió su PC" porque el instalador no está firmado. Haz clic en **Más información → Ejecutar de todas formas**.
 
@@ -74,6 +74,7 @@ Botón **En línea (2-4)**: uno pulsa **Crear sala** y comparte el código; los 
 | Espacio | Fase (invulnerable 1.5 s) |
 | B | Tienda |
 | Esc | Pausa |
+| F11 / Alt+Enter | Pantalla completa o ventana (también con el botón de arriba a la derecha del menú) |
 
 ## Características
 
