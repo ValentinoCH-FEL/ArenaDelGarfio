@@ -5,8 +5,8 @@ using UnityEngine;
 using UnityEngine.AI;
 
 // Reglas de la partida: cuenta regresiva, kills, rondas, respawn, oro, pausa y fin del juego.
-// Modos: Clásico (rondas), Supervivencia (oleadas y vidas), 2 Jugadores (un humano en cada orilla)
-// y Memoria (el jugador solo, repitiendo secuencias de runas con el garfio; ver MemoryMode).
+// Modos: Batalla (tú y un aliado contra 2 bots), 2 Jugadores (uno en cada orilla, en la misma PC),
+// En línea (de 2 a 4 personas; los puestos vacíos los ocupan bots) y Tutorial (ver Tutorial.cs).
 public enum GameState { Cuenta, Jugando, FinRonda, FinPartida }
 
 [DefaultExecutionOrder(-50)] // Prepara los equipos antes de que la interfaz busque al jugador
@@ -15,7 +15,7 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance { get; private set; }
 
     [Header("Reglas")]
-    public int killsToWinRound = 7;
+    public int killsToWinRound = 10;
     public int roundsToWin = 2;          // Mejor de 3
     public float respawnDelay = 4f;
     public int countdownSeconds = 3;
@@ -39,10 +39,6 @@ public class GameManager : MonoBehaviour
     public int leadForExtraDifficulty = 4;          // Si el jugador saca esta ventaja en kills, +1
     public List<ItemData> botItems = new List<ItemData>(); // Mejoras que los bots compran al final de cada ronda
 
-    [Header("Supervivencia")]
-    public int survivalLives = 3;
-    public int maxSurvivalEnemies = 5;
-
     [Header("Efectos")]
     public GameObject deathEffectPrefab;
 
@@ -51,23 +47,16 @@ public class GameManager : MonoBehaviour
     public bool IsPlaying => State == GameState.Jugando && !IsPaused;
     public int Round { get; private set; }
 
-    // Supervivencia
-    public const string RecordKey = "record_oleada";
-    public bool IsSurvival => GameSession.Mode == GameMode.Supervivencia;
-    public bool IsVersus => GameSession.Mode == GameMode.Versus;
-    public bool IsMemory => GameSession.Mode == GameMode.Memoria;
-    public int Wave { get; private set; } = 1;
-    public int WaveKills { get; private set; }
-    public int WaveGoal => 4 + 2 * (Wave - 1);
-    public int Lives { get; private set; }
-    public bool NewRecord { get; private set; }
-    public static int SurvivalRecord => PlayerPrefs.GetInt(RecordKey, 0);
+    public bool IsVersus => GameSession.Mode == GameMode.Versus;          // 2 jugadores en la misma PC
+    public bool IsOnline => GameSession.Mode == GameMode.EnLinea;
+    public bool IsTutorial => GameSession.Mode == GameMode.Tutorial;
+    public bool AgainstHumans => IsVersus || IsOnline;                   // Sin ajuste de dificultad por ventaja
 
     public event Action OnScoreChanged;
     public event Action<int> OnCountdown;      // 3, 2, 1 y 0 (0 = ¡YA!)
     public event Action<int> OnRoundStarted;
     public event Action<TeamId> OnRoundEnded;  // equipo ganador
-    public event Action<bool> OnGameOver;      // true = ganó el jugador (o nuevo récord en supervivencia)
+    public event Action<bool> OnGameOver;      // true = ganó el equipo del jugador
     public event Action<Unit, Unit> OnKill;    // asesino (puede ser null), víctima
 
     public event Action<int> OnDifficultyChanged;
@@ -87,9 +76,6 @@ public class GameManager : MonoBehaviour
     int appliedDifficulty = -1;
     readonly Dictionary<Unit, float> respawnAt = new Dictionary<Unit, float>();
     float goldAccumulator;
-    int pendingSpawns;
-    int enemyCounter;
-    float nextSpawnTry;
 
     // El HUD lee esto para mostrar "Reapareces en X" (Time.time en que reaparece cada unidad)
     public IReadOnlyDictionary<Unit, float> RespawnTimes => respawnAt;
@@ -97,13 +83,6 @@ public class GameManager : MonoBehaviour
     void Update()
     {
         if (!IsPlaying) return;
-
-        // Supervivencia: enemigos extra que entran con cada oleada
-        if (pendingSpawns > 0 && Time.time >= nextSpawnTry)
-        {
-            nextSpawnTry = Time.time + 0.5f;
-            if (SpawnEnemyClone()) pendingSpawns--;
-        }
 
         // Oro por segundo para todos (también para los bots, que lo gastan al final de la ronda)
         if (goldPerSecond <= 0f) return;
@@ -125,16 +104,15 @@ public class GameManager : MonoBehaviour
     static readonly int[] DifficultyOffsets = { -2, 0, 2 };
     public static int MenuDifficulty => Mathf.Clamp(PlayerPrefs.GetInt(DifficultyKey, 1), 0, 2);
 
-    // Dificultad actual de los bots enemigos
+    // Dificultad actual de los bots
     public int Difficulty
     {
         get
         {
-            if (IsSurvival) return Mathf.Clamp(Wave + MenuDifficulty, 1, 6); // Sube con cada oleada
-
+            if (IsTutorial) return 1;
             int d = baseDifficulty + DifficultyOffsets[MenuDifficulty] + (increasePerRound ? Mathf.Max(0, Round - 1) : 0);
             int playerLead = kills[(int)playerTeam] - kills[(int)Other(playerTeam)];
-            if (playerLead >= leadForExtraDifficulty && !IsVersus) d++;
+            if (playerLead >= leadForExtraDifficulty && !AgainstHumans) d++;
             return Mathf.Clamp(d, 1, 6);
         }
     }
@@ -143,7 +121,6 @@ public class GameManager : MonoBehaviour
     {
         Instance = this;
         Time.timeScale = 1f;
-        Lives = survivalLives;
         MatchStats.Reset();
     }
 
@@ -155,16 +132,20 @@ public class GameManager : MonoBehaviour
     void Start()
     {
         if (IsVersus) SetupSecondPlayer();
-        ApplyCharacter();
-        if (IsMemory) SetupMemory();
+        if (IsOnline) PartidaEnLinea.PrepararUnidades(this); // Personas en sus puestos; los demás quedan como bots
+        else ApplyCharacter(Unit.FindPlayer(), GameSession.Character);
         VozControl.Reiniciar();
         gameObject.AddComponent<ComandosVoz>(); // Tecla V: control por voz
 
         foreach (var u in Unit.All.ToArray()) Register(u);
 
-        // En línea la ronda empieza cuando los dos jugadores cargaron la arena
-        if (PartidaEnLinea.EsInvitado) PartidaEnLinea.ElegirJugadorLocal(playerTeam); // Antes de que el HUD busque al jugador
-        if (PartidaEnLinea.Activa) gameObject.AddComponent<PartidaEnLinea>();
+        if (IsTutorial)
+        {
+            gameObject.AddComponent<Tutorial>();
+            StartCoroutine(StartRoundRoutine());
+        }
+        // En línea la ronda empieza cuando todos cargaron la arena
+        else if (IsOnline) gameObject.AddComponent<PartidaEnLinea>();
         else StartCoroutine(StartRoundRoutine());
     }
 
@@ -193,11 +174,12 @@ public class GameManager : MonoBehaviour
 
     public void AvisarFinRonda(TeamId winner) => OnRoundEnded?.Invoke(winner);
 
-    public void AvisarFinPartida(bool cuscoWon)
+    public void AvisarFinPartida(TeamId winner)
     {
         State = GameState.FinPartida;
-        OnGameOver?.Invoke(cuscoWon);
-        AudioManager.Play(Sfx.Victoria);
+        bool won = winner == playerTeam;
+        OnGameOver?.Invoke(won);
+        AudioManager.Play(won ? Sfx.Victoria : Sfx.Derrota);
     }
 
     public void AvisarKill(Unit killer, Unit victim)
@@ -206,10 +188,11 @@ public class GameManager : MonoBehaviour
         OnKill?.Invoke(killer, victim);
         AudioManager.Play(Sfx.Muerte);
         CameraFollow.Shake(0.3f, 0.2f);
+        Efectos.Eliminado(victim.transform.position, victim.team);
         if (deathEffectPrefab != null) Instantiate(deathEffectPrefab, victim.transform.position, Quaternion.identity);
     }
 
-    void Register(Unit unit)
+    public void Register(Unit unit)
     {
         if (unit == null || !registered.Add(unit)) return;
         unit.Health.OnDied += (h, killer) => HandleDeath(unit, killer);
@@ -218,108 +201,105 @@ public class GameManager : MonoBehaviour
     // Modo 2 Jugadores: un bot rojo pasa a ser controlado por el segundo jugador
     void SetupSecondPlayer()
     {
-        // Orden fijo: en línea las dos PCs deben elegir al mismo personaje
-        var candidates = Unit.All.FindAll(u => u != null && u.team != playerTeam);
+        var candidates = Unit.All.FindAll(u => u != null && u.team != playerTeam && u.GetComponent<BotController>() != null);
         candidates.Sort((x, y) => x.SpawnPosition.x.CompareTo(y.SpawnPosition.x));
-        foreach (var u in candidates)
+        if (candidates.Count == 0) return;
+        ConvertToPlayer(candidates[0], 1);
+        candidates[0].displayName = "Jugador 2";
+    }
+
+    // Un bot pasa a ser manejado por una persona (playerIndex 1 = jugador 2 en esta PC o el primer invitado en línea)
+    public static void ConvertToPlayer(Unit u, int playerIndex)
+    {
+        BotController bot = u.GetComponent<BotController>();
+        if (bot != null) DestroyImmediate(bot);
+        NavMeshAgent agent = u.GetComponent<NavMeshAgent>();
+        if (agent != null) DestroyImmediate(agent);
+        CapsuleCollider capsule = u.GetComponent<CapsuleCollider>();
+        if (capsule != null) DestroyImmediate(capsule);
+
+        var cc = u.GetComponent<CharacterController>();
+        if (cc == null)
         {
-            BotController bot = u.GetComponent<BotController>();
-            if (bot == null) continue;
-
-            NavMeshAgent agent = u.GetComponent<NavMeshAgent>();
-            CapsuleCollider capsule = u.GetComponent<CapsuleCollider>();
-            DestroyImmediate(bot);
-            if (agent != null) DestroyImmediate(agent);
-            if (capsule != null) DestroyImmediate(capsule);
-
-            var cc = u.gameObject.AddComponent<CharacterController>();
+            cc = u.gameObject.AddComponent<CharacterController>();
             cc.center = Vector3.zero;
             cc.height = 2f;
             cc.radius = 0.5f;
-            var pc = u.gameObject.AddComponent<PlayerController>();
-            pc.playerIndex = 1;
-
-            var hook = u.GetComponent<HookAbility>(); if (hook != null) hook.usePlayerInput = true;
-            var net = u.GetComponent<NetAbility>(); if (net != null) net.usePlayerInput = true;
-            var dash = u.GetComponent<DashAbility>(); if (dash != null) dash.usePlayerInput = true;
-            var shield = u.GetComponent<ShieldAbility>(); if (shield != null) shield.usePlayerInput = true;
-
-            u.displayName = "Jugador 2";
-            u.Status.Refresh();
-            return;
         }
+        var pc = u.GetComponent<PlayerController>();
+        if (pc == null) pc = u.gameObject.AddComponent<PlayerController>();
+        pc.playerIndex = playerIndex;
+        SetPlayerInput(u, true);
+        u.Status.Refresh();
     }
 
-    // Modo Memoria: se quitan los bots y las runas al azar; el garfio es más rápido y llega más lejos
-    void SetupMemory()
+    // Una persona que se fue de la partida en línea: su personaje lo sigue manejando un bot
+    public static BotController ConvertToBot(Unit u)
     {
-        foreach (var u in Unit.All.ToArray())
-            if (u != null && !u.isPlayer) DestroyImmediate(u.gameObject);
+        var pc = u.GetComponent<PlayerController>();
+        var cc = u.GetComponent<CharacterController>();
+        float speed = pc != null ? pc.moveSpeed : 6f;
+        if (pc != null) DestroyImmediate(pc);
+        if (cc != null) DestroyImmediate(cc);
+        if (u.GetComponent<CapsuleCollider>() == null)
+        {
+            var capsule = u.gameObject.AddComponent<CapsuleCollider>();
+            capsule.height = 2f;
+            capsule.radius = 0.5f;
+        }
 
-        RuneSpawner spawner = FindAnyObjectByType<RuneSpawner>();
-        Rune prefab = spawner != null ? spawner.RunePrefab : null;
-        if (spawner != null) spawner.enabled = false;
-        goldPerSecond = 0f;
-
-        Unit player = Unit.FindPlayer();
-        var hook = player != null ? player.GetComponent<HookAbility>() : null;
-        if (hook != null) { hook.cooldown = 0.6f; hook.range = 22f; hook.speed = 26f; }
-
-        gameObject.AddComponent<MemoryMode>().Setup(prefab);
+        var bot = u.gameObject.AddComponent<BotController>();   // Agrega también el NavMeshAgent
+        bot.characterSpeed = speed / 6f;
+        var agent = u.GetComponent<NavMeshAgent>();
+        agent.radius = 0.5f;
+        agent.height = 2f;
+        agent.baseOffset = 1f;
+        agent.acceleration = 40f;
+        agent.angularSpeed = 720f;
+        agent.stoppingDistance = 0.2f;
+        if (u.gameObject.activeInHierarchy) agent.Warp(u.transform.position);
+        SetPlayerInput(u, false);
+        u.isPlayer = false;
+        u.Status.Refresh();
+        if (Instance != null) bot.ApplyDifficulty(Instance.Difficulty);
+        return bot;
     }
 
-    public void EndMemory(bool newRecord)
+    static void SetPlayerInput(Unit u, bool on)
     {
-        State = GameState.FinPartida;
-        StopEverything();
-        NewRecord = newRecord;
-        OnGameOver?.Invoke(newRecord);
-        AudioManager.Play(newRecord ? Sfx.Victoria : Sfx.Derrota);
+        var hook = u.GetComponent<HookAbility>(); if (hook != null) hook.usePlayerInput = on;
+        var net = u.GetComponent<NetAbility>(); if (net != null) net.usePlayerInput = on;
+        var dash = u.GetComponent<DashAbility>(); if (dash != null) dash.usePlayerInput = on;
+        var shield = u.GetComponent<ShieldAbility>(); if (shield != null) shield.usePlayerInput = on;
     }
 
     public void NotifyScoreChanged() => OnScoreChanged?.Invoke();
 
-    // Aplica al jugador 1 el personaje elegido en el menú (vida, velocidad, garfio y modelo)
-    void ApplyCharacter() => ApplyCharacter(Unit.FindPlayer(), GameSession.Character);
-
+    // Aplica a una unidad el personaje elegido (velocidad, garfio y dibujo)
     public void ApplyCharacter(Unit player, int index)
     {
         index = Mathf.Clamp(index, 0, GameSession.Characters.Length - 1);
         CharacterInfo info = GameSession.Characters[index];
-        if (player == null || index == 0) return;
+        if (player == null) return;
 
-        player.Health.AddMaxHealth(info.health - player.Health.Max);
         var pc = player.GetComponent<PlayerController>();
         if (pc != null) pc.moveSpeed = info.speed;
-        var hook = player.GetComponent<HookAbility>();
-        if (hook != null) { hook.damage = info.hookDamage; hook.cooldown = info.hookCooldown; }
+        var bot = player.GetComponent<BotController>();
+        if (bot != null) bot.characterSpeed = info.speed / 6f;
+        ApplyHook(player, info);
 
-        // Personajes en pixel art: solo se cambia el dibujo
         var sprite = player.GetComponent<SpriteCharacter>();
-        if (sprite != null)
-        {
-            sprite.SetKind(index);
-            return;
-        }
-
-        GameObject prefab = string.IsNullOrEmpty(info.model) ? null : Resources.Load<GameObject>("Personajes/" + info.model);
-        if (prefab == null) return;
-
-        Transform old = player.transform.Find("Modelo");
-        if (old != null)
-        {
-            old.gameObject.SetActive(false);
-            Destroy(old.gameObject);
-        }
-        GameObject model = Instantiate(prefab, player.transform);
-        model.name = "Modelo";
-        model.transform.localPosition = new Vector3(0f, -1f, 0f);
-        model.transform.localRotation = Quaternion.identity;
-        foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = player.gameObject.layer;
-
-        var anim = player.GetComponent<CharacterAnimator>();
-        if (anim != null) anim.Rebind();
+        if (sprite != null) sprite.SetKind(index);
         player.Status.Refresh();
+    }
+
+    public static void ApplyHook(Unit u, CharacterInfo info)
+    {
+        var hook = u.GetComponent<HookAbility>();
+        if (hook == null) return;
+        hook.cooldown = info.hookCooldown;
+        hook.range = info.hookRange;
+        hook.speed = info.hookSpeed;
     }
 
     IEnumerator StartRoundRoutine()
@@ -379,116 +359,22 @@ public class GameManager : MonoBehaviour
         ApplyDifficulty();
         OnKill?.Invoke(killer, victim);
         AudioManager.Play(Sfx.Muerte);
+        Efectos.Eliminado(victim.transform.position, victim.team);
         if (deathEffectPrefab != null)
             Instantiate(deathEffectPrefab, victim.transform.position, Quaternion.identity);
 
         victim.gameObject.SetActive(false);
 
-        if (IsSurvival)
+        OnScoreChanged?.Invoke();
+        if (State == GameState.Jugando && kills[(int)scoringTeam] >= killsToWinRound)
         {
-            if (State == GameState.Jugando) HandleSurvivalDeath(victim);
-            OnScoreChanged?.Invoke();
-            if (State == GameState.FinPartida) return;
-        }
-        else
-        {
-            OnScoreChanged?.Invoke();
-            if (State == GameState.Jugando && kills[(int)scoringTeam] >= killsToWinRound)
-            {
-                EndRound(scoringTeam);
-                return;
-            }
+            EndRound(scoringTeam);
+            return;
         }
 
-        float delay = RespawnDelayFor(victim);
+        float delay = respawnDelay;
         respawnAt[victim] = Time.time + delay;
         StartCoroutine(RespawnRoutine(victim, roundToken, delay));
-    }
-
-    float RespawnDelayFor(Unit unit)
-    {
-        if (!IsSurvival) return respawnDelay;
-        if (unit.team == playerTeam) return 3f;
-        return Mathf.Max(1.5f, 4f - 0.4f * Wave); // Los enemigos vuelven cada vez más rápido
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Supervivencia
-    // ---------------------------------------------------------------------------------------------
-
-    void HandleSurvivalDeath(Unit victim)
-    {
-        if (victim.team != playerTeam)
-        {
-            WaveKills++;
-            if (WaveKills >= WaveGoal) NextWave();
-        }
-        else if (victim.isPlayer)
-        {
-            Lives--;
-            if (Lives <= 0) EndSurvival();
-            else Announce(Lives == 1 ? "¡Te queda 1 vida!" : $"Te quedan {Lives} vidas");
-        }
-    }
-
-    void NextWave()
-    {
-        Wave++;
-        WaveKills = 0;
-
-        int enemies = 0;
-        foreach (var u in Unit.All)
-            if (u != null && u.team != playerTeam) enemies++;
-        int wanted = Mathf.Min(2 + Wave / 2, maxSurvivalEnemies);
-        pendingSpawns = Mathf.Max(0, wanted - enemies);
-
-        foreach (var u in Unit.All)
-            if (u != null && u.team == playerTeam && u.Wallet != null) u.Wallet.Add(goldPerRound);
-
-        ApplyDifficulty();
-        Announce($"¡OLEADA {Wave}!");
-        AudioManager.Play(Sfx.InicioRonda);
-    }
-
-    // Copia a un enemigo vivo para sumar uno más a la oleada
-    bool SpawnEnemyClone()
-    {
-        Unit source = null;
-        foreach (var u in Unit.All)
-        {
-            if (u == null || u.team == playerTeam || !u.IsAlive || !u.Status.CanMove) continue;
-            if (u.GetComponent<BotController>() == null) continue;
-            source = u;
-            break;
-        }
-        if (source == null) return false;
-
-        GameObject go = Instantiate(source.gameObject);
-        Unit unit = go.GetComponent<Unit>();
-        enemyCounter++;
-        unit.displayName = "Refuerzo " + enemyCounter;
-        go.name = unit.displayName;
-        Register(unit);
-
-        unit.Revive(RandomRespawnPoint(unit, out Quaternion rot), rot);
-        BotController bot = go.GetComponent<BotController>();
-        if (bot != null) bot.ApplyDifficulty(Difficulty);
-        return true;
-    }
-
-    void EndSurvival()
-    {
-        State = GameState.FinPartida;
-        StopEverything();
-
-        if (Wave > 1 && Wave > SurvivalRecord) // Llegar solo a la oleada 1 no cuenta como récord
-        {
-            NewRecord = true;
-            PlayerPrefs.SetInt(RecordKey, Wave);
-            PlayerPrefs.Save();
-        }
-        OnGameOver?.Invoke(NewRecord);
-        AudioManager.Play(NewRecord ? Sfx.Victoria : Sfx.Derrota);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -553,9 +439,8 @@ public class GameManager : MonoBehaviour
             if (h != null) Destroy(h.gameObject);
         foreach (var n in NetProjectile.Active.ToArray())
             if (n != null) Destroy(n.gameObject);
-        if (!IsMemory) // En el modo Memoria las runas son fijas
-            foreach (var r in Rune.Active.ToArray())
-                if (r != null) Destroy(r.gameObject);
+        foreach (var r in Rune.Active.ToArray())
+            if (r != null) Destroy(r.gameObject);
 
         foreach (var u in Unit.All)
             if (u != null && u.IsAlive) u.Status.ClearAll();
@@ -575,7 +460,7 @@ public class GameManager : MonoBehaviour
             if (u == null || u.Wallet == null) continue;
             u.Wallet.Add(goldPerRound);
             BotController bot = u.GetComponent<BotController>();
-            if (bot != null && u.team != playerTeam) bot.BuyUpgrades(botItems);
+            if (bot != null && !AgainstHumans && u.team != playerTeam) bot.BuyUpgrades(botItems);
         }
 
         OnRoundEnded?.Invoke(winner);
@@ -621,10 +506,10 @@ public class GameManager : MonoBehaviour
 
     public void SetPaused(bool paused)
     {
-        if (PartidaEnLinea.Activa) return; // En línea no se puede congelar la partida del otro
+        if (IsOnline) return; // En línea no se puede congelar la partida de los demás
         IsPaused = paused;
         Time.timeScale = paused ? 0f : 1f;
     }
 
-    static TeamId Other(TeamId t) => t == TeamId.Azul ? TeamId.Rojo : TeamId.Azul;
+    public static TeamId Other(TeamId t) => t == TeamId.Azul ? TeamId.Rojo : TeamId.Azul;
 }

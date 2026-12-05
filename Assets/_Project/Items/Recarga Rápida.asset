@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: "Recarga R\xE1pida"
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: "Recarga R\xE1pida"
-  description: -0.4 s de recarga del garfio
+  description: "-0.3 s de recarga del garfio"
   icon: {fileID: 0}
-  cost: 150
+  cost: 180
   maxLevel: 3
   type: 3
-  amount: 0.4
+  amount: 0.3

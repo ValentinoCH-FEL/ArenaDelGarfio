@@ -4,11 +4,11 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Interfaz durante la partida: vida, oro, recargas, marcador, rondas, mensajes, kills,
+// Interfaz durante la partida: oro, recargas, marcador, rondas, mensajes, kills,
 // anuncios de rachas y reapariciones. Cada tipo de mensaje tiene su propia zona para que nunca se encimen:
 //   arriba al centro: marcador  ·  debajo: anuncios (rachas)  ·  arriba a la derecha: kills y runas
 //   arriba a la izquierda: bots que reaparecen  ·  centro: cuenta regresiva y fin de ronda
-//   debajo del centro: "Reapareces en X"  ·  abajo: vida, oro y habilidades
+//   debajo del centro: "Reapareces en X"  ·  abajo: oro y habilidades
 public class HUD : MonoBehaviour
 {
     [Header("Jugador")]
@@ -62,15 +62,21 @@ public class HUD : MonoBehaviour
             dash = player.GetComponent<DashAbility>();
             shield = player.GetComponent<ShieldAbility>();
 
-            player.Health.OnChanged += UpdateHealth;
-            UpdateHealth(player.Health.Current, player.Health.Max);
+        }
+
+        // Un garfiazo elimina: ya no hay barra de vida. En su lugar va el retrato del personaje y su bando
+        if (healthText != null) healthText.gameObject.SetActive(false);
+        if (healthBar != null)
+        {
+            healthBar.gameObject.SetActive(false);
+            BuildPortrait(healthBar.transform.parent, centerText != null ? centerText.font : null);
         }
 
         if (gm != null)
         {
             gm.OnScoreChanged += UpdateScore;
             gm.OnCountdown += c => ShowCenter(c > 0 ? c.ToString() : "¡YA!", 0.8f);
-            gm.OnRoundEnded += t => ShowCenter(t == (PartidaEnLinea.EsInvitado ? TeamId.Rojo : gm.playerTeam) ? "¡Ganaste la ronda!" : "Perdiste la ronda", 2.5f);
+            gm.OnRoundEnded += t => ShowCenter(gm.IsVersus ? (t == TeamId.Azul ? "¡Ronda para el Jugador 1!" : "¡Ronda para el Jugador 2!") : t == gm.playerTeam ? "¡Ganaste la ronda!" : "Perdiste la ronda", 2.5f);
             gm.OnGameOver += _ => ClearMessages();
             gm.OnKill += AddKill;
             gm.OnAnnouncement += msg => announcements.Enqueue(msg);
@@ -98,10 +104,49 @@ public class HUD : MonoBehaviour
         if (centerText != null && centerText.text != "" && Time.unscaledTime >= centerHideTime)
             centerText.text = "";
 
+        UpdatePortrait();
         UpdateShield();
         UpdateAnnouncements();
         UpdateRespawnTexts();
         UpdateGoldAndBuffs();
+    }
+
+    Image portrait;
+    TMP_Text portraitName;
+    int portraitKind = -1;
+    bool portraitAlive = true;
+
+    void BuildPortrait(Transform box, TMP_FontAsset font)
+    {
+        if (box == null || player == null) return;
+        var rt = new GameObject("Retrato", typeof(RectTransform)).GetComponent<RectTransform>();
+        rt.SetParent(box, false);
+        Place(rt, new Vector2(0f, 1f), new Vector2(14f, -6f), new Vector2(52f, 52f));
+        portrait = rt.gameObject.AddComponent<Image>();
+        portrait.preserveAspect = true;
+        portrait.raycastTarget = false;
+        portraitName = MakeText("Personaje", box, font, new Vector2(0f, 1f), new Vector2(74f, -14f), new Vector2(370f, 40f), 26, TextAlignmentOptions.Left, Color.white);
+    }
+
+    // El retrato cambia si cambia el personaje (en línea llega desde el anfitrión) y se oscurece al ser eliminado
+    void UpdatePortrait()
+    {
+        if (portrait == null || player == null) return;
+        var sprite = player.GetComponent<SpriteCharacter>();
+        int kind = sprite != null ? sprite.Kind : 0;
+        bool alive = player.IsAlive;
+        if (kind == portraitKind && alive == portraitAlive) return;
+        portraitKind = kind;
+        portraitAlive = alive;
+
+        string team = player.team == TeamId.Rojo ? "rojo" : "azul";
+        Sprite[] frames = PixelArt.Frames("Personajes/" + SpriteCharacter.Kinds[kind] + "_" + team, 32);
+        if (frames != null && frames.Length > 0) portrait.sprite = frames[0];
+        portrait.color = alive ? Color.white : new Color(0.3f, 0.3f, 0.3f);
+        string color = player.team == TeamId.Rojo ? "#FF6A60" : "#4FA3FF";
+        string side = player.team == TeamId.Rojo ? "Quito" : "Cusco";
+        portraitName.text = $"{GameSession.Characters[kind].name}  <color={color}>· {side}</color>" +
+                            (alive ? "" : "  <color=#FF5A5A>ELIMINADO</color>");
     }
 
     void UpdateShield()
@@ -162,50 +207,24 @@ public class HUD : MonoBehaviour
         if (goldText == null || player == null || player.Wallet == null) return;
         string buffs = "";
         if (player.Status.HasHaste) buffs += "  <color=#33E6FF>VELOCIDAD</color>";
-        if (player.Status.HasDoubleDamage) buffs += "  <color=#FF4040>DOBLE DAÑO</color>";
+        if (player.Status.HasFury) buffs += "  <color=#FF4040>FURIA</color>";
         goldText.text = player.Wallet.Gold + (buffs.Length > 0 ? "<size=60%>" + buffs + "</size>" : "");
-    }
-
-    void UpdateHealth(float current, float max)
-    {
-        if (healthBar != null)
-        {
-            healthBar.maxValue = max;
-            healthBar.value = current;
-        }
-        if (healthText != null) healthText.text = $"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
     }
 
     void UpdateScore()
     {
         if (gm == null) return;
-        MemoryMode memory = MemoryMode.Instance;
-        if (gm.IsMemory && memory != null)
-        {
-            string phase = memory.CurrentPhase == MemoryMode.Phase.Memoriza ? "<color=#4DF2FF>MEMORIZA</color>"
-                         : memory.CurrentPhase == MemoryMode.Phase.Retencion ? "<color=#C9D3E6>RECUERDA...</color>"
-                         : memory.CurrentPhase == MemoryMode.Phase.Repite ? $"<color=#7CFC8A>REPITE {memory.Progress}/{memory.SequenceLength}</color>"
-                         : "<color=#C9D3E6>...</color>";
-            if (scoreText != null)
-                scoreText.text = $"<color=#F28C26>NIVEL {memory.Level}</color>   {phase}   <size=70%>Vidas: {memory.Lives}</size>";
-            if (roundText != null)
-                roundText.text = $"Runas de la Chakana  ·  Secuencia de {memory.SequenceLength}  ·  Récord: {MemoryMode.Record}  ·  {GameManager.DifficultyNames[GameManager.MenuDifficulty]}";
-            return;
-        }
-        if (gm.IsSurvival)
-        {
-            if (scoreText != null)
-                scoreText.text = $"<color=#F28C26>OLEADA {gm.Wave}</color>   <size=70%>{gm.WaveKills}/{gm.WaveGoal} kills   ·   Vidas: {gm.Lives}</size>";
-            if (roundText != null)
-                roundText.text = $"Supervivencia  ·  Récord: oleada {GameManager.SurvivalRecord}  ·  {GameManager.DifficultyNames[GameManager.MenuDifficulty]} (IA {gm.Difficulty}/6)";
-            return;
-        }
         if (scoreText != null)
             scoreText.text = $"<color=#4FA3FF>CUSCO {gm.GetKills(TeamId.Azul)}</color>   -   " +
                              $"<color=#FF5A5A>{gm.GetKills(TeamId.Rojo)} QUITO</color>";
         if (roundText != null)
-            roundText.text = $"Ronda {gm.Round}  ·  Rondas {gm.GetRoundsWon(TeamId.Azul)}-{gm.GetRoundsWon(TeamId.Rojo)}" +
-                             $"  ·  Meta {gm.killsToWinRound} kills  ·  {GameManager.DifficultyNames[GameManager.MenuDifficulty]} (IA {gm.Difficulty}/6)";
+        {
+            string extra = gm.IsOnline ? "En línea" : gm.IsVersus ? "2 Jugadores" : gm.IsTutorial ? "Tutorial"
+                         : $"{GameManager.DifficultyNames[GameManager.MenuDifficulty]} (IA {gm.Difficulty}/6)";
+            roundText.text = gm.IsTutorial ? "Tutorial  ·  Practica sin presión: aquí no se pierde"
+                : $"Ronda {gm.Round}  ·  Rondas {gm.GetRoundsWon(TeamId.Azul)}-{gm.GetRoundsWon(TeamId.Rojo)}" +
+                  $"  ·  Meta {gm.killsToWinRound} kills  ·  {extra}";
+        }
     }
 
     void OnRuneSpawned(Rune rune) => AddFeedLine($"<color=#FFD24A>¡Runa de {rune.DisplayName} en el río!</color>");

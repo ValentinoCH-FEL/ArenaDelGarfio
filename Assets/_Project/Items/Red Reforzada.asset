@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Red Reforzada
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Red Reforzada
-  description: "La red atrapa 0.5 s m\xE1s"
+  description: "La red atrapa 0.4 s más"
   icon: {fileID: 0}
   cost: 100
   maxLevel: 2
   type: 6
-  amount: 0.5
+  amount: 0.4

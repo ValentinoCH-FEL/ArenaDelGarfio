@@ -16,7 +16,6 @@ public class CharacterAnimator : MonoBehaviour
     Unit unit;
     HookAbility hook;
     NetAbility net;
-    AutoAttack melee;
     float smoothSpeed;
     float smoothRate = 1f;
     bool hasRunSpeed;
@@ -26,7 +25,6 @@ public class CharacterAnimator : MonoBehaviour
         unit = GetComponent<Unit>();
         hook = GetComponent<HookAbility>();
         net = GetComponent<NetAbility>();
-        melee = GetComponent<AutoAttack>();
         if (animator == null) Rebind();
         else CheckParameters();
     }
@@ -59,14 +57,12 @@ public class CharacterAnimator : MonoBehaviour
         }
         if (hook != null) hook.OnFired += PlayThrow;
         if (net != null) net.OnFired += PlayThrow;
-        if (melee != null) melee.OnAttack += PlayAttack;
     }
 
     void OnDisable()
     {
         if (hook != null) hook.OnFired -= PlayThrow;
         if (net != null) net.OnFired -= PlayThrow;
-        if (melee != null) melee.OnAttack -= PlayAttack;
     }
 
     void Update()
@@ -96,5 +92,4 @@ public class CharacterAnimator : MonoBehaviour
     }
 
     void PlayThrow() { if (animator != null) animator.SetTrigger(ThrowHash); }
-    void PlayAttack() { if (animator != null) animator.SetTrigger(AttackHash); }
 }

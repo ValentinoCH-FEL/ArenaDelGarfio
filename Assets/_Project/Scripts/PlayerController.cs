@@ -4,7 +4,7 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    public int playerIndex = 0;           // 0 = jugador 1, 1 = jugador 2
+    public int playerIndex = 0;           // 0 = jugador 1, 1 = jugador 2 (en línea: 1 a 3 son los invitados)
     public float moveSpeed = 6f;          // La tienda lo mejora
     [SerializeField] float gravity = -20f;
 
@@ -35,12 +35,22 @@ public class PlayerController : MonoBehaviour
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying) return;
 
         Move();
-        if (status == null || status.CanAct) // Atrapado en la red ni siquiera gira
-        {
-            if (playerIndex == 1 && PartidaEnLinea.EsAnfitrion) LookAtRemoteAim();
-            else if (playerIndex == 0) LookAtMouse();
-            else LookByDirection();
-        }
+        if (status == null || status.CanAct) Aim(); // Atrapado en la red ni siquiera gira
+    }
+
+    void Aim()
+    {
+        if (playerIndex >= 1 && PartidaEnLinea.EsAnfitrion) LookAtRemoteAim();
+        else if (playerIndex == 0) LookAtMouse();
+        else LookByDirection();
+    }
+
+    // Las habilidades piden la punteria justo al lanzar (si el mouse se movio en este mismo cuadro, cuenta)
+    public Vector3 FreshAimPoint()
+    {
+        if (cam == null) cam = Camera.main;
+        Aim();
+        return AimPoint;
     }
 
     void Move()
@@ -88,7 +98,7 @@ public class PlayerController : MonoBehaviour
     // En línea: apunta donde está el mouse del invitado
     void LookAtRemoteAim()
     {
-        AimPoint = PartidaEnLinea.Remoto.apuntar;
+        AimPoint = PartidaEnLinea.RemotoDe(playerIndex).apuntar;
         Vector3 lookDir = AimPoint - transform.position;
         lookDir.y = 0f;
         if (lookDir.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(lookDir);

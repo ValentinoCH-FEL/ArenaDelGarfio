@@ -212,7 +212,7 @@ public class PruebaCompleta : MonoBehaviour
     {
         MainMenu menu = FindAnyObjectByType<MainMenu>();
         menu.ShowLevels();
-        menu.SetMode(0);
+        menu.SetMode(GameMode.Clasico);
         menu.SetCharacter(0);
         yield return null;
         Click(Find("Menu/PanelNiveles/Dificultad_1"));

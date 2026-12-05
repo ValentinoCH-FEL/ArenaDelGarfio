@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Garfio Veloz
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Garfio Veloz
-  description: "El garfio vuela m\xE1s r\xE1pido"
+  description: "El garfio vuela más rápido (+3)"
   icon: {fileID: 0}
-  cost: 100
+  cost: 120
   maxLevel: 3
   type: 2
-  amount: 4
+  amount: 3

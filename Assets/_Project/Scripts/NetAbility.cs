@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Lanza una red que inmoviliza al enemigo (tecla E o clic derecho).
+// Lanza una red que inmoviliza al enemigo, sin hacerle daño (tecla E o clic derecho).
 public class NetAbility : MonoBehaviour
 {
     [Header("Referencias")]
@@ -11,7 +11,6 @@ public class NetAbility : MonoBehaviour
 
     [Header("Stats (la tienda los mejora)")]
     public float rootDuration = 2.5f;
-    public float damage = 10f;
     public float range = 12f;
     public float speed = 18f;
     public float cooldown = 8f;
@@ -44,7 +43,7 @@ public class NetAbility : MonoBehaviour
         if (player == null) return;
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying) return;
 
-        if (InputMap.Net(player.playerIndex)) TryFire(player.AimPoint);
+        if (InputMap.Net(player.playerIndex)) TryFire(player.FreshAimPoint());
     }
 
     public bool TryFire(Vector3 targetPoint)

@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// El garfio en el aire: va recto, si toca a alguien le hace daño y lo jala de vuelta.
+// El garfio en el aire: va recto y si toca a un enemigo lo elimina al instante (un solo golpe).
+// Si toca a un aliado lo jala hacia su dueño (para rescatarlo).
 // Ignora la capa "MuroRio", por eso cruza el río.
 [RequireComponent(typeof(LineRenderer))]
 public class HookProjectile : MonoBehaviour
@@ -84,9 +85,6 @@ public class HookProjectile : MonoBehaviour
 
             if (Vector3.Distance(transform.position, home) < 1f)
             {
-                // Llegó hasta el dueño: el enemigo jalado muere al instante
-                if (grabbed != null && grabbed.IsAlive && Ability.killOnPull && grabbed.IsEnemyOf(Ability.Owner))
-                    grabbed.Health.TakeDamage(grabbed.Health.Current, Ability.gameObject);
 
                 if (grabbedRune != null)
                 {
@@ -124,12 +122,6 @@ public class HookProjectile : MonoBehaviour
                 if (rune.IsGrabbed) continue;
                 IsReturning = true;
                 transform.position += Direction * hit.distance;
-                if (MemoryMode.Instance != null)
-                {
-                    if (Ability.Owner.isPlayer) MemoryMode.Instance.OnRuneHooked(rune);
-                    AudioManager.Play(Sfx.GarfioImpacto);
-                    return;
-                }
                 grabbedRune = rune;
                 rune.Grab();
                 AudioManager.Play(Sfx.GarfioImpacto);
@@ -164,11 +156,11 @@ public class HookProjectile : MonoBehaviour
         CameraFollow.Shake(0.3f, 0.2f);
         Efectos.Chispas(transform.position);
 
+        // El que lanzó queda aturdido: es el momento de devolverle el golpe
         Unit attacker = Ability.Owner;
         if (defender.isPlayer) MatchStats.Reflects++;
         if (GameManager.Instance != null) GameManager.Instance.Announce($"{defender.displayName}\n¡GARFIO REFLEJADO!");
         attacker.Status.Root(shield.reflectRoot);
-        attacker.Health.TakeDamage(shield.reflectDamage, defender.gameObject);
     }
 
     void HandleHit(RaycastHit hit, Unit target)
@@ -186,10 +178,14 @@ public class HookProjectile : MonoBehaviour
         AudioManager.Play(Sfx.GarfioImpacto);
         if (Ability.Owner.isPlayer || target.isPlayer) CameraFollow.Shake(0.25f, 0.15f);
 
-        // Al enemigo le hace daño (x2 con la runa de doble daño); al aliado solo lo jala (para salvarlo)
-        if (target.IsEnemyOf(Ability.Owner) && Ability.Owner.isPlayer) MatchStats.HooksHit++;
+        // Enemigo: muere al instante. Aliado: se lo jala (para salvarlo de una red o de un mal lugar)
         if (target.IsEnemyOf(Ability.Owner))
-            target.Health.TakeDamage(Ability.damage * Ability.Owner.Status.DamageMultiplier, Ability.gameObject);
+        {
+            if (Ability.Owner.isPlayer) MatchStats.HooksHit++;
+            Efectos.Chispas(transform.position);
+            target.Health.Kill(Ability.gameObject);
+            return;
+        }
 
         if (target.IsAlive && !target.Status.IsPulled)
         {

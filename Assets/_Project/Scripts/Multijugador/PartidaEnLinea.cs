@@ -1,63 +1,149 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
-// Partida en línea (usa las reglas del modo 2 Jugadores).
-//  - El ANFITRIÓN (Cusco) simula todo: movimiento, garfios, daño, muertes y marcador.
-//  - El INVITADO (Quito) solo envía sus controles y dibuja lo que el anfitrión le manda.
-// Así los dos ven siempre el mismo marcador.
+// Partida en línea de 2 a 4 personas (2 contra 2; los puestos vacíos los ocupan bots).
+//  - El ANFITRIÓN simula todo: movimiento, garfios, muertes y marcador.
+//  - Cada INVITADO solo envía sus controles y dibuja lo que el anfitrión le manda.
+// Así todos ven siempre el mismo marcador.
+//
+// Puestos: 0 = anfitrión (Cusco) · 1 = Quito · 2 = Cusco · 3 = Quito
 [DefaultExecutionOrder(100)]
 public class PartidaEnLinea : MonoBehaviour
 {
     const float SendInterval = 1f / 30f;
+    public const int Puestos = RedNetcode.MaxJugadores;
+    static readonly int[] OrdenDeLlegada = { 1, 2, 3 };   // El 2.º jugador va a Quito, el 3.º con el anfitrión...
 
     public static bool Activa { get; private set; }
     public static bool EsAnfitrion => Activa && ServicioRed.Netcode.SoyAnfitrion;
     public static bool EsInvitado => Activa && !ServicioRed.Netcode.SoyAnfitrion;
 
-    // Controles del invitado que el anfitrión aplica al jugador 2
-    public static ControlesRed Remoto { get; private set; } = new ControlesRed();
+    // Sala: nombre de quien ocupa cada puesto ("" = bot). El anfitrión la manda a todos.
+    public static readonly List<string> Nombres = new List<string> { "", "", "", "" };
+    public static int MiPuesto { get; private set; }
+    public static event Action AlCambiarSala;
+    public static event Action<string> AlRechazar;
+    public static int Personas => Nombres.Count(n => !string.IsNullOrEmpty(n));
+
+    public static TeamId EquipoDe(int puesto) => puesto % 2 == 0 ? TeamId.Azul : TeamId.Rojo;
+
+    // Controles de cada invitado, que el anfitrión aplica a su personaje (playerIndex = puesto)
+    static readonly ControlesRed[] remotos = { new ControlesRed(), new ControlesRed(), new ControlesRed(), new ControlesRed() };
+    public static ControlesRed RemotoDe(int puesto) => remotos[Mathf.Clamp(puesto, 0, Puestos - 1)];
 
     // La prueba automática pone aquí controles fingidos
     public static ControlesRed ControlesDePrueba;
 
-    static int? invitadoListo; // Personaje del invitado, cuando ya cargó la arena
+    static readonly Dictionary<ulong, int> puestoDe = new Dictionary<ulong, int>();  // Anfitrión: invitado -> puesto
+    static readonly Dictionary<int, int> listos = new Dictionary<int, int>();        // Puesto -> personaje
+    static readonly Unit[] unidadDe = new Unit[Puestos];
     static bool suscrito;
+    static PartidaEnLinea actual;
 
     GameManager gm;
     List<Unit> units;
-    float nextSend;
+    float nextSend, esperaHasta;
     bool started;
     readonly Dictionary<int, GameObject> ghosts = new Dictionary<int, GameObject>();
 
+    static string MiNombre
+    {
+        get
+        {
+            string n = PerfilJugador.Nombre;
+            n = string.IsNullOrWhiteSpace(n) ? "Jugador" : n.Trim();
+            return n.Length > 14 ? n.Substring(0, 14) : n;
+        }
+    }
+
     // -----------------------------------------------------------------------------------------
-    // Sala: empezar y terminar
+    // Sala: entrar, salir, empezar
     // -----------------------------------------------------------------------------------------
 
     // Se llama al abrir la pantalla de salas
     public static void Suscribir()
     {
+        for (int i = 0; i < Puestos; i++) Nombres[i] = "";
+        puestoDe.Clear();
+        MiPuesto = 0;
         if (suscrito) return;
         suscrito = true;
-        ServicioRed.Netcode.AlRecibir += RecibirDeSala;
-        ServicioRed.Netcode.AlDesconectarse += Desconectado;
+        RedNetcode red = ServicioRed.Netcode;
+        red.AlRecibir += RecibirDeSala;
+        red.AlDesconectarse += Desconectado;
+        red.AlCrearSala += _ => { Vaciar(); Nombres[0] = MiNombre; AlCambiarSala?.Invoke(); };
+        red.AlEntrarInvitado += EntroInvitado;
+        red.AlSalirInvitado += SalioInvitado;
+        red.AlConectarseOtroJugador += () =>
+        {
+            if (!red.SoyAnfitrion) red.Enviar(new MensajeRed { tipo = "hola", texto = MiNombre });
+        };
     }
 
-    // El anfitrión elige el nivel y los dos cargan la misma arena
+    static void Vaciar()
+    {
+        for (int i = 0; i < Puestos; i++) Nombres[i] = "";
+        puestoDe.Clear();
+    }
+
+    static void EntroInvitado(ulong id)
+    {
+        RedNetcode red = ServicioRed.Netcode;
+        int libre = OrdenDeLlegada.FirstOrDefault(p => string.IsNullOrEmpty(Nombres[p]));
+        if (Activa || libre == 0)
+        {
+            red.EnviarA(id, new MensajeRed { tipo = "rechazo", texto = Activa ? "La partida ya empezó" : "La sala está llena (4 jugadores)" });
+            return;
+        }
+        puestoDe[id] = libre;
+        Nombres[libre] = "Jugador " + (libre + 1);
+        red.EnviarA(id, new MensajeRed { tipo = "puesto", a = libre });
+        EnviarSala();
+    }
+
+    static void SalioInvitado(ulong id)
+    {
+        if (!puestoDe.TryGetValue(id, out int puesto)) return;
+        puestoDe.Remove(id);
+        string nombre = Nombres[puesto];
+        Nombres[puesto] = "";
+        remotos[puesto] = new ControlesRed();
+        listos.Remove(puesto);
+        EnviarSala();
+
+        // En plena partida su personaje lo sigue manejando un bot
+        Unit u = unidadDe[puesto];
+        if (Activa && actual != null && u != null && u.GetComponent<PlayerController>() != null)
+        {
+            GameManager.ConvertToBot(u);
+            u.displayName = nombre + " (bot)";
+            if (GameManager.Instance != null) GameManager.Instance.Announce($"{nombre} se desconectó\nlo reemplaza un bot");
+        }
+    }
+
+    static void EnviarSala()
+    {
+        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "sala", nombres = new List<string>(Nombres) });
+        AlCambiarSala?.Invoke();
+    }
+
+    // El anfitrión elige el nivel y todos cargan la misma arena
     public static void Empezar(string scene)
     {
-        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "cargar", texto = scene, a = GameManager.MenuDifficulty });
+        if (string.IsNullOrEmpty(Nombres[0])) Nombres[0] = MiNombre;
+        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "cargar", texto = scene, a = GameManager.MenuDifficulty, nombres = new List<string>(Nombres) });
         Cargar(scene);
     }
 
     static void Cargar(string scene)
     {
         Activa = true;
-        invitadoListo = null;
-        Remoto = new ControlesRed();
+        listos.Clear();
+        for (int i = 0; i < Puestos; i++) remotos[i] = new ControlesRed();
         SceneLoader.Load(scene);
     }
 
@@ -69,36 +155,93 @@ public class PartidaEnLinea : MonoBehaviour
 
     static void RecibirDeSala(MensajeRed m)
     {
-        if (m.tipo == "cargar" && !ServicioRed.Netcode.SoyAnfitrion && System.Array.IndexOf(Niveles.Escenas, m.texto) >= 0)
+        RedNetcode red = ServicioRed.Netcode;
+        if (red.SoyAnfitrion)
         {
-            PlayerPrefs.SetInt(GameManager.DifficultyKey, m.a);
-            Cargar(m.texto);
+            if (m.tipo == "hola" && puestoDe.TryGetValue(m.de, out int p) && !string.IsNullOrWhiteSpace(m.texto))
+            {
+                string n = m.texto.Trim();
+                Nombres[p] = n.Length > 14 ? n.Substring(0, 14) : n;
+                red.EnviarA(m.de, new MensajeRed { tipo = "puesto", a = p }); // Por si el primer aviso llegó antes de que escuchara
+                EnviarSala();
+            }
+            else if (m.tipo == "listo" && puestoDe.TryGetValue(m.de, out int q)) listos[q] = Mathf.Clamp(m.a, 0, GameSession.Characters.Length - 1);
+            return;
         }
-        else if (m.tipo == "listo") invitadoListo = m.a;
+
+        switch (m.tipo)
+        {
+            case "puesto": MiPuesto = Mathf.Clamp(m.a, 1, Puestos - 1); AlCambiarSala?.Invoke(); break;
+            case "sala": CopiarNombres(m.nombres); AlCambiarSala?.Invoke(); break;
+            case "rechazo":
+                red.Salir();
+                AlRechazar?.Invoke(m.texto);
+                break;
+            case "cargar":
+                if (MiPuesto <= 0 || Array.IndexOf(Niveles.Escenas, m.texto) < 0) break;
+                CopiarNombres(m.nombres);
+                PlayerPrefs.SetInt(GameManager.DifficultyKey, m.a);
+                Cargar(m.texto);
+                break;
+        }
+    }
+
+    static void CopiarNombres(List<string> list)
+    {
+        if (list == null) return;
+        for (int i = 0; i < Puestos; i++) Nombres[i] = i < list.Count && list[i] != null ? list[i] : "";
     }
 
     static void Desconectado()
     {
         Debug.Log("[RED] se perdió la conexión (en partida: " + Activa + ")");
+        Vaciar();
+        AlCambiarSala?.Invoke();
         if (!Activa) return;
         Activa = false;
         ServicioRed.Actual.Salir();
         SceneLoader.Load("MainMenu");
     }
 
-    // El invitado juega con el personaje rojo: su vida, oro y recargas son los que se muestran
-    public static void ElegirJugadorLocal(TeamId anfitrion)
-    {
-        foreach (Unit u in Unit.All)
-            if (u != null) u.isPlayer = u.team != anfitrion && u.GetComponent<PlayerController>() != null;
-    }
+    // -----------------------------------------------------------------------------------------
+    // Preparación de la arena (la llama el GameManager antes de que la interfaz busque al jugador)
+    // -----------------------------------------------------------------------------------------
 
-    // -----------------------------------------------------------------------------------------
-    // Preparación de la arena
-    // -----------------------------------------------------------------------------------------
+    public static void PrepararUnidades(GameManager gm)
+    {
+        Unit host = Unit.All.FirstOrDefault(u => u != null && u.team == TeamId.Azul && u.isPlayer);
+        Unit aliado = Unit.All.FirstOrDefault(u => u != null && u.team == TeamId.Azul && u != host);
+        List<Unit> rojos = Unit.All.Where(u => u != null && u.team == TeamId.Rojo).OrderBy(u => u.SpawnPosition.x).ToList();
+        unidadDe[0] = host;
+        unidadDe[1] = rojos.Count > 0 ? rojos[0] : null;
+        unidadDe[2] = aliado;
+        unidadDe[3] = rojos.Count > 1 ? rojos[1] : null;
+
+        for (int p = 0; p < Puestos; p++)
+        {
+            Unit u = unidadDe[p];
+            if (u == null) continue;
+            bool persona = !string.IsNullOrEmpty(Nombres[p]);
+            u.displayName = persona ? Nombres[p] : u.displayName + " (bot)";
+            if (ServicioRed.Netcode.SoyAnfitrion && persona && p > 0) GameManager.ConvertToPlayer(u, p);
+        }
+
+        if (ServicioRed.Netcode.SoyAnfitrion)
+        {
+            gm.ApplyCharacter(host, GameSession.Character);
+            return;
+        }
+
+        // Invitado: su personaje es el de su puesto (la cámara y la interfaz lo siguen a él)
+        Unit mio = unidadDe[Mathf.Clamp(MiPuesto, 0, Puestos - 1)];
+        foreach (Unit u in Unit.All)
+            if (u != null) u.isPlayer = u == mio;
+        if (mio != null) gm.playerTeam = mio.team;
+    }
 
     void Start()
     {
+        actual = this;
         gm = GameManager.Instance;
         units = Unit.All.Where(u => u != null)
             .OrderBy(u => (int)u.team).ThenBy(u => u.SpawnPosition.x).ThenBy(u => u.SpawnPosition.z).ToList();
@@ -107,6 +250,7 @@ public class PartidaEnLinea : MonoBehaviour
         if (spawner != null) spawner.enabled = false;
 
         ServicioRed.Netcode.AlRecibir += Recibir;
+        esperaHasta = Time.unscaledTime + 15f; // Si alguien no termina de cargar, se empieza igual
 
         if (EsInvitado) PrepararInvitado();
         else
@@ -114,14 +258,14 @@ public class PartidaEnLinea : MonoBehaviour
             gm.OnCountdown += c => Enviar("cuenta", a: c);
             gm.OnRoundStarted += r => Enviar("ronda", a: r);
             gm.OnRoundEnded += t => Enviar("finRonda", a: (int)t);
-            gm.OnGameOver += won => Enviar("fin", si: won);
+            gm.OnGameOver += won => Enviar("fin", a: (int)(won ? gm.playerTeam : GameManager.Other(gm.playerTeam)));
             gm.OnAnnouncement += text => Enviar("anuncio", text);
             gm.OnKill += (killer, victim) => Enviar("kill", a: units.IndexOf(killer), b: units.IndexOf(victim));
             Efectos.AlSacarChispas += EnviarChispas;
         }
     }
 
-    // El invitado maneja al jugador rojo y no simula nada: se apagan movimiento, IA y habilidades
+    // El invitado no simula nada: se apagan movimiento, IA y habilidades de todos
     void PrepararInvitado()
     {
         foreach (Unit u in units)
@@ -144,6 +288,7 @@ public class PartidaEnLinea : MonoBehaviour
 
     void OnDestroy()
     {
+        if (actual == this) actual = null;
         ServicioRed.Netcode.AlRecibir -= Recibir;
         Efectos.AlSacarChispas -= EnviarChispas;
     }
@@ -162,17 +307,24 @@ public class PartidaEnLinea : MonoBehaviour
             {
                 // Avisa hasta que lleguen los primeros datos del anfitrión
                 nextSend = Time.unscaledTime + 0.3f;
-                Enviar("listo", a: GameSession.Character);
+                Enviar("listo", a: GameSession.Character, b: MiPuesto);
             }
             EnviarControles();
         }
-        else if (!started && invitadoListo.HasValue)
+        else if (!started && (TodosListos() || Time.unscaledTime > esperaHasta))
         {
             started = true;
-            Unit guest = units.FirstOrDefault(u => u.team != gm.playerTeam && u.GetComponent<PlayerController>() != null);
-            gm.ApplyCharacter(guest, invitadoListo.Value);
+            foreach (var pair in listos)
+                if (unidadDe[pair.Key] != null) gm.ApplyCharacter(unidadDe[pair.Key], pair.Value);
             gm.ComenzarEnLinea();
         }
+    }
+
+    static bool TodosListos()
+    {
+        foreach (int p in puestoDe.Values)
+            if (!listos.ContainsKey(p)) return false;
+        return true;
     }
 
     // El anfitrión manda la foto de la partida después de que todo se movió
@@ -181,7 +333,7 @@ public class PartidaEnLinea : MonoBehaviour
         if (!EsAnfitrion) return;
 
         // Los botones pulsados ya se usaron en este cuadro
-        Remoto.garfio = Remoto.red = Remoto.fase = Remoto.escudo = false;
+        foreach (var r in remotos) r.garfio = r.red = r.fase = r.escudo = false;
 
         if (!started || Time.unscaledTime < nextSend) return;
         nextSend = Time.unscaledTime + SendInterval;
@@ -236,12 +388,12 @@ public class PartidaEnLinea : MonoBehaviour
 
             state.p = u.transform.position;
             state.giro = u.transform.eulerAngles.y;
-            state.vida = u.Health.Current;
-            state.vidaMax = u.Health.Max;
             state.viva = u.gameObject.activeSelf;
             state.enRed = u.Status.IsRooted;
             state.enFase = u.Status.IsPhased;
             state.jalado = u.Status.IsPulled;
+            state.veloz = u.Status.HasHaste;
+            state.furia = u.Status.HasFury;
             state.escudo = shield != null && shield.IsActive;
             state.dibujo = sprite != null ? sprite.Kind : 0;
             state.oro = u.Wallet != null ? u.Wallet.Gold : 0;
@@ -261,11 +413,11 @@ public class PartidaEnLinea : MonoBehaviour
     }
 
     // -----------------------------------------------------------------------------------------
-    // Mensajes
+    // Mensajes de la partida
     // -----------------------------------------------------------------------------------------
 
-    void Enviar(string type, string text = null, int a = 0, int b = 0, bool si = false) =>
-        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = type, texto = text, a = a, b = b, si = si });
+    static void Enviar(string type, string text = null, int a = 0, int b = 0) =>
+        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = type, texto = text, a = a, b = b });
 
     void EnviarChispas(Vector3 p) => ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "chispas", punto = p });
 
@@ -273,14 +425,14 @@ public class PartidaEnLinea : MonoBehaviour
     {
         if (EsAnfitrion)
         {
-            if (m.tipo != "controles" || m.controles == null) return;
+            if (m.tipo != "controles" || m.controles == null || !puestoDe.TryGetValue(m.de, out int puesto)) return;
             // Los botones se acumulan hasta que el juego los lea
-            ControlesRed c = m.controles;
-            c.garfio |= Remoto.garfio;
-            c.red |= Remoto.red;
-            c.fase |= Remoto.fase;
-            c.escudo |= Remoto.escudo;
-            Remoto = c;
+            ControlesRed c = m.controles, before = remotos[puesto];
+            c.garfio |= before.garfio;
+            c.red |= before.red;
+            c.fase |= before.fase;
+            c.escudo |= before.escudo;
+            remotos[puesto] = c;
             return;
         }
 
@@ -290,7 +442,7 @@ public class PartidaEnLinea : MonoBehaviour
             case "cuenta": gm.AvisarCuenta(m.a); break;
             case "ronda": gm.AvisarRonda(m.a); break;
             case "finRonda": gm.AvisarFinRonda((TeamId)m.a); break;
-            case "fin": gm.AvisarFinPartida(m.si); break;
+            case "fin": gm.AvisarFinPartida((TeamId)m.a); break;
             case "anuncio": gm.Announce(m.texto); break;
             case "kill": gm.AvisarKill(At(m.a), At(m.b)); break;
             case "chispas": Efectos.Chispas(m.punto); AudioManager.Play(Sfx.GarfioPared); break;
@@ -311,18 +463,18 @@ public class PartidaEnLinea : MonoBehaviour
             {
                 u.gameObject.SetActive(true);
                 u.transform.position = state.p;
+                u.Health.ResetHealth();
             }
 
             var sprite = u.GetComponent<SpriteCharacter>();
             if (sprite != null && sprite.Kind != state.dibujo) sprite.SetKind(state.dibujo);
-            u.Health.SetRemote(state.vida, state.vidaMax);
             if (!state.viva) { u.gameObject.SetActive(false); continue; }
 
             // Interpolación suave hacia la posición del anfitrión
             bool far = (u.transform.position - state.p).sqrMagnitude > 16f;
             u.transform.position = far ? state.p : Vector3.Lerp(u.transform.position, state.p, 0.6f);
             u.transform.rotation = Quaternion.Euler(0f, state.giro, 0f);
-            u.Status.SetRemote(state.enRed, state.enFase, state.jalado);
+            u.Status.SetRemote(state.enRed, state.enFase, state.jalado, state.veloz, state.furia);
             if (u.Wallet != null) u.Wallet.SetRemote(state.oro);
 
             u.GetComponent<HookAbility>()?.SetRemoteCooldown(state.recargaGarfio);
@@ -335,7 +487,7 @@ public class PartidaEnLinea : MonoBehaviour
         DibujarProyectiles(s.proyectiles);
     }
 
-    // Garfios y redes del invitado: solo el dibujo, sin choques ni daño
+    // Garfios y redes del invitado: solo el dibujo, sin choques
     void DibujarProyectiles(List<ProyectilRed> list)
     {
         var alive = new HashSet<int>();

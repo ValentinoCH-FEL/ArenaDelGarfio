@@ -1,12 +1,11 @@
 using UnityEngine;
 
 // Escudo (tecla F): durante un momento, el garfio enemigo que te toque se refleja:
-// vuelve a su dueño, le hace daño y lo deja atrapado. También bloquea la red.
+// vuelve a su dueño y lo deja aturdido. También bloquea la red.
 public class ShieldAbility : MonoBehaviour
 {
     public float duration = 1.2f;
     public float cooldown = 10f;
-    public float reflectDamage = 25f;
     public float reflectRoot = 1.5f;
     public bool usePlayerInput = true; // Apagado en los bots
 
@@ -52,6 +51,9 @@ public class ShieldAbility : MonoBehaviour
         activeUntil = active ? Time.time + 0.2f : 0f;
         nextReadyTime = Time.time + secondsLeft;
     }
+
+    // Runa de Escudo: queda listo al instante
+    public void ResetCooldown() => nextReadyTime = 0f;
 
     public bool TryActivate()
     {

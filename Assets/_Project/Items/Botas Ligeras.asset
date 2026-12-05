@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Botas Ligeras
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Botas Ligeras
-  description: "Te mueves m\xE1s r\xE1pido"
+  description: "Corres un poco más rápido (+0.5)"
   icon: {fileID: 0}
-  cost: 100
+  cost: 120
   maxLevel: 3
   type: 5
-  amount: 0.6
+  amount: 0.5

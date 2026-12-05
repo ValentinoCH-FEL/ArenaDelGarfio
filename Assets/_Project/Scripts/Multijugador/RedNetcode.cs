@@ -10,16 +10,19 @@ using Unity.Services.Multiplayer;
 using UnityEngine;
 
 // Multijugador en línea con Netcode for GameObjects y Unity Relay: el anfitrión crea una sala,
-// recibe un código y el invitado se une escribiéndolo. Máximo 2 jugadores.
-// Los dos programas se hablan con mensajes (MensajeRed); la partida la simula el anfitrión (ver PartidaEnLinea).
+// recibe un código y hasta 3 invitados se unen escribiéndolo (máximo 4 jugadores).
+// Los programas se hablan con mensajes (MensajeRed); la partida la simula el anfitrión (ver PartidaEnLinea).
+// El anfitrión habla con todos los invitados; cada invitado solo habla con el anfitrión.
 //
 // Requisito: el proyecto vinculado a Unity Cloud con Relay activado (Edit > Project Settings > Services).
 public class RedNetcode : IServicioRed
 {
     const string Canal = "arena";
+    public const int MaxJugadores = 4;
     const int Puerto = 7777;
 
-    public bool Conectado { get; private set; }      // Hay otro jugador al otro lado
+    public bool Conectado { get; private set; }      // Hay al menos otro jugador al otro lado
+    public IReadOnlyList<ulong> Invitados => invitados; // Solo en el anfitrión
     public bool SoyAnfitrion { get; private set; }
 
     public event Action<string> AlCrearSala;
@@ -27,11 +30,14 @@ public class RedNetcode : IServicioRed
     public event Action AlDesconectarse;
     public event Action<string> AlFallar;
     public event Action<MensajeRed> AlRecibir;
+    public event Action<ulong> AlEntrarInvitado;     // Solo en el anfitrión: id del invitado
+    public event Action<ulong> AlSalirInvitado;
 
     NetworkManager manager;
     UnityTransport transport;
     ISession session;
-    ulong otro;
+    ulong servidor = NetworkManager.ServerClientId;
+    readonly List<ulong> invitados = new List<ulong>();
     bool ocupado;
 
     public async void CrearSala()
@@ -43,7 +49,7 @@ public class RedNetcode : IServicioRed
             await IniciarServicios();
             Preparar();
             SoyAnfitrion = true;
-            var options = new SessionOptions { MaxPlayers = 2 }.WithRelayNetwork();
+            var options = new SessionOptions { MaxPlayers = MaxJugadores }.WithRelayNetwork();
             options.WithNetworkOptions(new NetworkOptions { RelayProtocol = Protocolo });
             session = await MultiplayerService.Instance.CreateSessionAsync(options);
             AlCrearSala?.Invoke(session.Code);
@@ -136,7 +142,15 @@ public class RedNetcode : IServicioRed
     {
         if (manager.IsServer && id == manager.LocalClientId) return; // El propio anfitrión
         Escuchar();
-        otro = manager.IsServer ? id : NetworkManager.ServerClientId;
+        if (manager.IsServer)
+        {
+            if (!invitados.Contains(id)) invitados.Add(id);
+            Conectado = true;
+            AlEntrarInvitado?.Invoke(id);
+            AlConectarseOtroJugador?.Invoke();
+            return;
+        }
+        servidor = NetworkManager.ServerClientId;
         Conectado = true;
         AlConectarseOtroJugador?.Invoke();
     }
@@ -144,25 +158,50 @@ public class RedNetcode : IServicioRed
     void Desconectar(ulong id)
     {
         Debug.Log($"[RED] desconectado id={id} motivo='{manager.DisconnectReason}' anfitrión={SoyAnfitrion}");
+        // Si se va un invitado, el anfitrión sigue (su puesto lo toma un bot)
+        if (manager != null && manager.IsServer && id != manager.LocalClientId)
+        {
+            if (invitados.Remove(id)) AlSalirInvitado?.Invoke(id);
+            return;
+        }
         if (!Conectado) return;
         Conectado = false;
         AlDesconectarse?.Invoke();
     }
 
+    // Anfitrión: a todos los invitados. Invitado: al anfitrión.
     public void Enviar(MensajeRed mensaje)
     {
         if (!Conectado || manager == null || manager.CustomMessagingManager == null) return;
+        if (!manager.IsServer) { EnviarA(servidor, mensaje); return; }
+        if (invitados.Count == 0) return;
+        using var writer = Escribir(mensaje);
+        manager.CustomMessagingManager.SendNamedMessage(Canal, invitados, writer, NetworkDelivery.ReliableFragmentedSequenced);
+    }
+
+    public void EnviarA(ulong destino, MensajeRed mensaje)
+    {
+        if (manager == null || manager.CustomMessagingManager == null) return;
+        using var writer = Escribir(mensaje);
+        manager.CustomMessagingManager.SendNamedMessage(Canal, destino, writer, NetworkDelivery.ReliableFragmentedSequenced);
+    }
+
+    static FastBufferWriter Escribir(MensajeRed mensaje)
+    {
         string json = JsonUtility.ToJson(mensaje);
-        using var writer = new FastBufferWriter(FastBufferWriter.GetWriteSize(json) + 16, Allocator.Temp);
+        var writer = new FastBufferWriter(FastBufferWriter.GetWriteSize(json) + 16, Allocator.Temp);
         writer.WriteValueSafe(json);
-        manager.CustomMessagingManager.SendNamedMessage(Canal, otro, writer, NetworkDelivery.ReliableFragmentedSequenced);
+        return writer;
     }
 
     void Recibir(ulong sender, FastBufferReader reader)
     {
         reader.ReadValueSafe(out string json);
-        AlRecibir?.Invoke(JsonUtility.FromJson<MensajeRed>(json));
+        MensajeRed m = JsonUtility.FromJson<MensajeRed>(json);
+        m.de = sender;
+        AlRecibir?.Invoke(m);
     }
+
 
     public void Salir()
     {
@@ -170,6 +209,7 @@ public class RedNetcode : IServicioRed
         bool estaba = Conectado;
         Conectado = false;
         SoyAnfitrion = false;
+        invitados.Clear();
 
         ISession old = session;
         session = null;
@@ -197,9 +237,11 @@ public class RedNetcode : IServicioRed
 [Serializable]
 public class MensajeRed
 {
-    public string tipo;                 // cargar, listo, controles, estado, cuenta, ronda, finRonda, fin, anuncio, kill, chispas
+    public string tipo;                 // hola, sala, puesto, cargar, listo, controles, estado, cuenta, ronda, finRonda, fin, anuncio, kill, chispas
     public string texto;
     public int a, b;
+    public List<string> nombres;        // Nombres de los 4 puestos ("" = bot)
+    [NonSerialized] public ulong de;    // Quién lo mandó (lo pone el que recibe)
     public bool si;
     public Vector3 punto;
     public ControlesRed controles;
@@ -228,8 +270,8 @@ public class EstadoRed
 public class UnidadRed
 {
     public Vector3 p;
-    public float giro, vida, vidaMax;
-    public bool viva, enRed, enFase, jalado, escudo;
+    public float giro;
+    public bool viva, enRed, enFase, jalado, escudo, veloz, furia;
     public int dibujo, oro;
     public float recargaGarfio, recargaRed, recargaFase, esperaEscudo;
 }

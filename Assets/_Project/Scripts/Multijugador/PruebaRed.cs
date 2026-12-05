@@ -5,12 +5,14 @@ using UnityEngine;
 
 // Prueba automática del multijugador en una sola PC, sin internet. Abrir el juego dos veces:
 //   ArenaDelGarfio.exe -prueba-red anfitrion <carpeta>
-//   ArenaDelGarfio.exe -prueba-red invitado <carpeta>
+//   ArenaDelGarfio.exe -prueba-red invitado <carpeta>      (se puede abrir hasta 3 invitados)
+//   Con varios invitados: -prueba-red anfitrion <carpeta> <cuantos invitados espera>
 // Escribe [PRUEBARED] en el registro y guarda una captura de cada lado.
 public class PruebaRed : MonoBehaviour
 {
     bool host;
     string folder;
+    int invitados = 1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -24,6 +26,7 @@ public class PruebaRed : MonoBehaviour
         var test = go.AddComponent<PruebaRed>();
         test.host = args[i + 1] == "anfitrion";
         test.folder = args[i + 2];
+        if (i + 3 < args.Length && int.TryParse(args[i + 3], out int n)) test.invitados = Mathf.Clamp(n, 1, 3);
     }
 
     IEnumerator Start()
@@ -47,6 +50,9 @@ public class PruebaRed : MonoBehaviour
 
         if (host)
         {
+            limit = Time.realtimeSinceStartup + 40f;
+            yield return new WaitUntil(() => PartidaEnLinea.Personas >= 1 + invitados || Time.realtimeSinceStartup > limit);
+            Log("En la sala: " + string.Join(", ", PartidaEnLinea.Nombres));
             yield return new WaitForSeconds(1f);
             PartidaEnLinea.Empezar("Arena01");
         }
@@ -59,19 +65,26 @@ public class PruebaRed : MonoBehaviour
         {
             if (!host)
             {
-                Unit target = Unit.All.FirstOrDefault(u => u.team == TeamId.Azul && u.IsAlive);
+                Unit mine = Unit.FindPlayer();
+                Unit target = Unit.All.FirstOrDefault(u => mine != null && u.IsEnemyOf(mine) && u.IsAlive);
                 PartidaEnLinea.ControlesDePrueba = new ControlesRed
                 {
                     mover = new Vector2(i / 5 % 2 == 0 ? 1f : -1f, 0f),
-                    apuntar = target != null ? target.transform.position : Vector3.zero,
+                    apuntar = target != null ? target.transform.position + target.Velocity * 0.6f : Vector3.zero,
                     garfio = i % 4 == 0,
                 };
             }
             yield return new WaitForSeconds(0.5f);
+            if (!host && PartidaEnLinea.MiPuesto == 3 && i == 20)
+            {
+                Log("El invitado 3 se va a mitad de partida");
+                Application.Quit();
+                yield break;
+            }
             if (i == 10)
             {
                 yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot(Path.Combine(folder, host ? "red_anfitrion.png" : "red_invitado.png"));
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, host ? "red_anfitrion.png" : $"red_invitado{PartidaEnLinea.MiPuesto}.png"));
             }
             if (i % 4 == 3) Report();
         }
@@ -87,9 +100,9 @@ public class PruebaRed : MonoBehaviour
         if (gm == null) return;
         string units = string.Join(" | ", Unit.All.Where(u => u != null)
             .OrderBy(u => (int)u.team).ThenBy(u => u.SpawnPosition.x).ThenBy(u => u.SpawnPosition.z)
-            .Select(u => $"{(u.team == TeamId.Azul ? "C" : "Q")} ({u.transform.position.x:0},{u.transform.position.z:0}) v{u.Health.Current:0}"));
+            .Select(u => $"{(u.team == TeamId.Azul ? "C" : "Q")}:{u.displayName}{(u.GetComponent<BotController>() != null ? "[bot]" : "")} ({u.transform.position.x:0},{u.transform.position.z:0}) {(u.IsAlive ? "vivo" : "muerto")}"));
         Unit mine = Unit.FindPlayer();
-        Log($"HUD de este lado: {(mine == null ? "?" : mine.displayName + " " + mine.team)}");
+        Log($"HUD de este lado: {(mine == null ? "?" : mine.displayName + " " + mine.team)} puesto={PartidaEnLinea.MiPuesto}");
         Log($"Marcador {gm.GetKills(TeamId.Azul)}-{gm.GetKills(TeamId.Rojo)}  ronda {gm.Round}  {units}");
     }
 

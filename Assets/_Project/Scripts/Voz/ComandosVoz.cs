@@ -26,7 +26,6 @@ public class ComandosVoz : MonoBehaviour
         "<b>Defender:</b> escudo · fase\n" +
         "<b>Tienda:</b> tienda · comprar uno (hasta ocho) · cerrar\n" +
         "<b>Juego:</b> pausa · continuar · reintentar · siguiente · menú";
-    const string AyudaMemoria = "\n<b>Memoria:</b> celeste · rosa · amarilla · café · morada · naranja";
 
     static readonly Dictionary<string, Vector2> Directions = new Dictionary<string, Vector2>
     {
@@ -37,7 +36,6 @@ public class ComandosVoz : MonoBehaviour
     };
 
     static readonly string[] Numbers = { "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho" };
-    static readonly string[] RuneWords = { "celeste", "rosa", "amarilla", "café", "morada", "naranja" };
 
     Dictionary<string, Action> commands;
     bool listening;
@@ -198,16 +196,6 @@ public class ComandosVoz : MonoBehaviour
             int index = i;
             commands["comprar " + Numbers[i]] = () => { if (ShopUI.IsOpen) FindAnyObjectByType<ShopUI>()?.Comprar(index); };
         }
-
-        for (int i = 0; i < RuneWords.Length; i++)
-        {
-            int index = i;
-            commands[RuneWords[i]] = () =>
-            {
-                if (MemoryMode.Instance != null && HookRune(MemoryMode.Instance.RunaDeColor(index)))
-                    VozControl.Pulsar(VozControl.Boton.Garfio);
-            };
-        }
     }
 
     static bool GameOver => GameManager.Instance != null && GameManager.Instance.State == GameState.FinPartida;
@@ -277,11 +265,6 @@ public class ComandosVoz : MonoBehaviour
         UIPixel.Estirar(help.rectTransform);
         help.margin = new Vector4(14f, 8f, 14f, 8f);
         help.alignment = TextAlignmentOptions.TopLeft;
-        if (GameSession.Mode == GameMode.Memoria)
-        {
-            help.text += AyudaMemoria;
-            box.sizeDelta = new Vector2(780f, 200f);
-        }
 
         title = UIPixel.Texto(canvas.transform, "Estado", "", 24f, Vector2.zero, new Vector2(900f, 34f), null);
         UIPixel.Colocar(title.rectTransform, new Vector2(0f, 0f), new Vector2(20f, 150f), new Vector2(900f, 34f));

@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e08e08e5049ea274dbd2f46e703b332a, type: 3}
-  m_Name: "Coraz\xF3n de Hierro"
+  m_Name: "Escudo Rápido"
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
-  itemName: "Coraz\xF3n de Hierro"
-  description: "+25 de vida m\xE1xima"
+  itemName: "Escudo Rápido"
+  description: "-2 s de recarga del escudo"
   icon: {fileID: 0}
-  cost: 120
-  maxLevel: 4
-  type: 4
-  amount: 25
+  cost: 150
+  maxLevel: 2
+  type: 8
+  amount: 2

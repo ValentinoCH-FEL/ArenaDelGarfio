@@ -19,14 +19,13 @@ public class StatusEffects : MonoBehaviour
 
     // Poderes de las runas
     public bool HasHaste => Time.time < hasteUntil;
-    public bool HasDoubleDamage => Time.time < doubleDamageUntil;
-    public float SpeedMultiplier => HasHaste ? 1.5f : 1f;
-    public float DamageMultiplier => HasDoubleDamage ? 2f : 1f;
+    public bool HasFury => Time.time < furyUntil;          // El garfio recarga el doble de rápido
+    public float SpeedMultiplier => HasHaste ? 1.4f : 1f;
 
     float rootedUntil;
     float phasedUntil;
     float hasteUntil;
-    float doubleDamageUntil;
+    float furyUntil;
     CharacterController cc;
     NavMeshAgent agent;
     Unit unit;
@@ -46,6 +45,13 @@ public class StatusEffects : MonoBehaviour
     {
         cc = GetComponent<CharacterController>();
         agent = GetComponent<NavMeshAgent>();
+
+        // Si estaba oculto (arbusto/fase), primero se vuelve a mostrar todo para no perder nada
+        if (invisible)
+        {
+            foreach (var r in renderers) if (r != null) r.enabled = true;
+            if (canvases != null) foreach (var c in canvases) if (c != null) c.enabled = true;
+        }
 
         // Solo guardamos los renderers que ya estaban encendidos
         renderers.Clear();
@@ -90,7 +96,7 @@ public class StatusEffects : MonoBehaviour
     }
 
     public void AddHaste(float seconds) { hasteUntil = Mathf.Max(hasteUntil, Time.time + seconds); }
-    public void AddDoubleDamage(float seconds) { doubleDamageUntil = Mathf.Max(doubleDamageUntil, Time.time + seconds); }
+    public void AddFury(float seconds) { furyUntil = Mathf.Max(furyUntil, Time.time + seconds); }
 
     public void BeginPhase(float seconds) { phasedUntil = Time.time + seconds; }
     public void EndPhase() { phasedUntil = 0f; }
@@ -130,8 +136,10 @@ public class StatusEffects : MonoBehaviour
     }
 
     // En línea, el invitado copia los estados del anfitrión
-    public void SetRemote(bool rooted, bool phased, bool pulled)
+    public void SetRemote(bool rooted, bool phased, bool pulled, bool haste, bool fury)
     {
+        hasteUntil = haste ? Time.time + 0.2f : 0f;
+        furyUntil = fury ? Time.time + 0.2f : 0f;
         rootedUntil = rooted ? Time.time + 0.2f : 0f;
         phasedUntil = phased ? Time.time + 0.2f : 0f;
         IsPulled = pulled;
@@ -142,7 +150,7 @@ public class StatusEffects : MonoBehaviour
         rootedUntil = 0f;
         phasedUntil = 0f;
         hasteUntil = 0f;
-        doubleDamageUntil = 0f;
+        furyUntil = 0f;
         if (IsPulled) EndPull();
         IsHidden = false;
     }

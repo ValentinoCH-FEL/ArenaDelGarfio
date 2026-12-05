@@ -102,7 +102,6 @@ public class SpriteCharacter : MonoBehaviour
         if (current < lastHealth - 0.01f)
         {
             hurtUntil = Time.time + 0.15f;
-            Efectos.Golpe(transform.position, lastHealth - current);
             if (unit != null && unit.isPlayer) CameraFollow.Shake(0.25f, 0.15f);
         }
         lastHealth = current;

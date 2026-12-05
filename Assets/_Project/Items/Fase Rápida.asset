@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e08e08e5049ea274dbd2f46e703b332a, type: 3}
-  m_Name: Garfio Afilado
+  m_Name: "Fase Rápida"
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
-  itemName: Garfio Afilado
-  description: "+10 de da\xF1o del garfio"
+  itemName: "Fase Rápida"
+  description: "-1.5 s de recarga de la Fase"
   icon: {fileID: 0}
-  cost: 150
-  maxLevel: 3
-  type: 0
-  amount: 10
+  cost: 120
+  maxLevel: 2
+  type: 7
+  amount: 1.5

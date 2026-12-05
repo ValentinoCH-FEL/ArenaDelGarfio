@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-// Menú principal: intro animada, Jugar, Controles, volumen y Salir.
-// "Jugar" es una pasarela de 4 pasos: modo de juego, personaje, dificultad y mapa.
+// Menú principal: intro animada, Jugar, Tutorial, En línea, Voz, Controles, volumen y Salir.
+// "Jugar" es una pasarela de 4 pasos: modo (Batalla o 2 Jugadores), personaje, dificultad y mapa.
 // Los botones nuevos se crean al iniciar, copiando el estilo de los que ya existen en la escena.
 public class MainMenu : MonoBehaviour
 {
@@ -16,30 +16,26 @@ public class MainMenu : MonoBehaviour
     [SerializeField] TMP_Text difficultyText;
 
     const string ControlsText =
+        "<color=#F2BE3C><b>REGLA DE ORO:</b></color> un garfiazo elimina al instante. 10 kills ganan la ronda, mejor de 3.\n\n" +
         "<b>W A S D</b>  Moverse      <b>Mouse</b>  Apuntar\n" +
-        "<b>Q / Clic izquierdo</b>  Garfio      <b>E / Clic derecho</b>  Red\n" +
-        "<b>Espacio</b>  Fase (desapareces 1.5 s)      <b>F</b>  Escudo (refleja el garfio)\n" +
-        "<b>B</b>  Tienda      <b>Esc</b>  Pausa\n\n" +
+        "<b>Clic izquierdo / Q</b>  Garfio      <b>Clic derecho / E</b>  Red (deja quieto, sin daño)\n" +
+        "<b>Espacio</b>  Fase (intocable 1.5 s)      <b>F</b>  Escudo (refleja el garfio y aturde)\n" +
+        "<b>B</b>  Tienda      <b>Esc</b>  Pausa      <b>V</b>  Control por voz\n\n" +
         "<color=#FF8A8A><b>Jugador 2</b> (modo 2 Jugadores, Quito)</color>\n" +
-        "<b>Flechas</b>  Moverse y apuntar      <b>.</b>  Garfio      <b>,</b>  Red\n" +
-        "<b>-</b>  Fase      <b>M</b>  Escudo      (también funciona un mando)\n\n" +
-        "Jala a un enemigo hasta tu lado del río para eliminarlo.\n\n" +
-        "<color=#F2BE3C><b>Voz</b></color>  En el menú: <b>Voz > Hablar</b> y el juego repite tu frase. En la partida pulsa <b>V</b>\n" +
-        "y di: arriba, abajo, izquierda, derecha, alto, garfio, red, escudo, fase, tienda, pausa...\n" +
-        "<color=#F2BE3C><b>En línea</b></color>  Uno crea la sala y comparte el código; el otro lo escribe y pulsa Unirse.\n" +
+        "<b>Flechas</b>  Moverse y apuntar      <b>.</b>  Garfio      <b>,</b>  Red      <b>-</b>  Fase      <b>M</b>  Escudo  (o un mando)\n\n" +
+        "<color=#F2BE3C><b>En línea</b></color>  Uno crea la sala y comparte el código; hasta 3 amigos lo escriben y pulsan Unirse.\n" +
         "<size=75%><color=#9AA6BD>Música: \"Thatched Villagers\" y \"Five Armies\" de Kevin MacLeod (incompetech.com), licencia CC BY 4.0</color></size>";
 
     static readonly string[] StepTitles = { "MODO DE JUEGO", "PERSONAJE", "DIFICULTAD", "MAPA" };
+    static readonly GameMode[] Modes = { GameMode.Clasico, GameMode.Versus };
     static readonly string[] ModeShort =
     {
-        "Tú y un aliado contra 2 bots. 7 kills ganan la ronda, mejor de 3.",
-        "Oleadas cada vez más fuertes. Tienes 3 vidas.",
+        "Tú y un aliado contra 2 bots en la campaña de 3 batallas. Gana una para abrir la siguiente.",
         "Uno en cada orilla, en la misma PC. El jugador 2 usa las flechas o un mando.",
-        "Memoriza el orden en que se encienden las runas y engánchalas igual. Cada nivel, una runa más.",
     };
     static readonly string[] DifficultyShort =
     {
-        "La IA es más lenta y falla más.",
+        "La IA es más lenta y falla más. Ideal para empezar.",
         "Un reto equilibrado.",
         "IA rápida y precisa, que esquiva y usa el escudo.",
     };
@@ -55,6 +51,7 @@ public class MainMenu : MonoBehaviour
     TMP_Text hintText;
     TMP_Text welcomeText;
     TMP_Text titleText;
+    TMP_Text tutorialBadge;
     int step;
     readonly List<Button>[] stepButtons = { new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>() };
 
@@ -103,7 +100,14 @@ public class MainMenu : MonoBehaviour
         if (canvas != null) PantallaEnLinea.Mostrar(canvas.transform, Font);
     }
 
-    // Botones "En línea" y "Voz", saludo y portada en pixel art
+    void PlayTutorial()
+    {
+        AudioManager.Play(Sfx.Click);
+        GameSession.Mode = GameMode.Tutorial;
+        SceneLoader.Load(Niveles.Escenas[0]);
+    }
+
+    // Botones "Tutorial", "En línea" y "Voz", saludo y portada en pixel art
     void BuildMainScreen()
     {
         if (mainPanel != null)
@@ -111,18 +115,28 @@ public class MainMenu : MonoBehaviour
             Button play = FindButton(mainPanel.transform, "Jugar");
             if (play != null)
             {
-                AddMainButton(play, "EnLinea", "En línea", ShowOnline);
+                Button tutorial = AddMainButton(play, "Tutorial", "Tutorial", PlayTutorial);
+                AddMainButton(play, "EnLinea", "En línea (2-4)", ShowOnline);
                 AddMainButton(play, "Voz", "Voz", ShowVoice);
+
+                // A los nuevos se les sugiere empezar por el tutorial
+                tutorialBadge = UIPixel.Texto(tutorial.transform, "Nuevo", "<b>« ¿NUEVO? EMPIEZA AQUÍ</b>", 22f,
+                                              new Vector2(400f, -16f), new Vector2(330f, 32f), Font, new Color(1f, 0.86f, 0.35f));
+                tutorialBadge.textWrappingMode = TextWrappingModes.NoWrap;
+                tutorialBadge.outlineWidth = 0.25f;
+                tutorialBadge.outlineColor = Color.black;
+                tutorialBadge.gameObject.SetActive(!Tutorial.Hecho);
+                if (!Tutorial.Hecho) tutorial.GetComponent<Image>().color = Selected;
             }
 
-            string[] order = { "Jugar", "EnLinea", "Voz", "Controles", "Salir" };
+            string[] order = { "Jugar", "Tutorial", "EnLinea", "Voz", "Controles", "Salir" };
             for (int i = 0; i < order.Length; i++)
             {
                 Button b = FindButton(mainPanel.transform, order[i]);
-                if (b != null) Place(b, new Vector2(0f, -78f * i), new Vector2(460f, 66f));
+                if (b != null) Place(b, new Vector2(0f, -72f * i), new Vector2(460f, 62f));
             }
-            Move("TextoVolumen", -394f);
-            Move("SliderVolumen", -436f);
+            Move("TextoVolumen", -444f);
+            Move("SliderVolumen", -484f);
 
             Image box = mainPanel.GetComponent<Image>();
             if (box != null) box.enabled = false;
@@ -138,11 +152,12 @@ public class MainMenu : MonoBehaviour
         ShowWelcome();
     }
 
-    static void AddMainButton(Button template, string name, string text, UnityAction onClick)
+    static Button AddMainButton(Button template, string name, string text, UnityAction onClick)
     {
         Button b = Clone(template, name, Vector2.zero, Vector2.zero, onClick);
         TMP_Text label = b.GetComponentInChildren<TMP_Text>(true);
         if (label != null) label.text = text;
+        return b;
     }
 
     void Move(string child, float y)
@@ -177,9 +192,9 @@ public class MainMenu : MonoBehaviour
         Refresh();
     }
 
-    public void SetMode(int mode)
+    public void SetMode(GameMode mode)
     {
-        GameSession.Mode = (GameMode)mode;
+        GameSession.Mode = mode;
         AudioManager.Play(Sfx.Click);
         GoToStep(1);
     }
@@ -217,7 +232,7 @@ public class MainMenu : MonoBehaviour
         if (difficultyText != null)
         {
             var parts = new List<string>();
-            if (step > 0) parts.Add("Modo: " + GameSession.ModeNames[(int)GameSession.Mode]);
+            if (step > 0) parts.Add("Modo: " + GameSession.ModeName(GameSession.Mode));
             if (step > 1) parts.Add("Personaje: " + GameSession.CurrentCharacter.name);
             if (step > 2) parts.Add("Dificultad: " + GameManager.DifficultyNames[GameManager.MenuDifficulty]);
             difficultyText.text = parts.Count > 0 ? string.Join("   ·   ", parts) : "Elige cómo quieres jugar";
@@ -228,7 +243,7 @@ public class MainMenu : MonoBehaviour
                 : GameSession.Mode == GameMode.Clasico ? "Gana cada batalla para abrir la siguiente"
                 : "Elige un mapa para empezar la batalla";
 
-        int[] selected = { (int)GameSession.Mode, GameSession.Character, GameManager.MenuDifficulty, -1 };
+        int[] selected = { System.Array.IndexOf(Modes, GameSession.Mode), GameSession.Character, GameManager.MenuDifficulty, -1 };
         for (int s = 0; s < stepButtons.Length; s++)
         {
             for (int i = 0; i < stepButtons[s].Count; i++)
@@ -241,18 +256,9 @@ public class MainMenu : MonoBehaviour
         }
 
         RefreshLevels();
-
-        // El récord de supervivencia se muestra en su tarjeta
-        if (stepButtons[0].Count > 1)
-        {
-            string record = GameManager.SurvivalRecord > 0 ? $" Tu récord: oleada {GameManager.SurvivalRecord}." : "";
-            SetCard(stepButtons[0][1], GameSession.ModeNames[1], ModeShort[1] + record, 32f);
-        }
-        if (stepButtons[0].Count > 3 && MemoryMode.Record > 0)
-            SetCard(stepButtons[0][3], GameSession.ModeNames[3], ModeShort[3] + $" Tu récord: {MemoryMode.Record} runas.", 32f);
     }
 
-    // Paso 4: tarjetas de los niveles. En Clásico los que faltan abrir salen con candado
+    // Paso 4: tarjetas de los niveles. En Batalla los que faltan abrir salen con candado
     void RefreshLevels()
     {
         for (int i = 0; i < stepButtons[3].Count; i++)
@@ -314,7 +320,7 @@ public class MainMenu : MonoBehaviour
         if (label == null) return;
 
         RectTransform prt = (RectTransform)panel.transform;
-        prt.sizeDelta = new Vector2(1150f, 640f);
+        prt.sizeDelta = new Vector2(1250f, 640f);
         prt.anchoredPosition = new Vector2(0f, -150f);
 
         label.text = text;
@@ -324,10 +330,10 @@ public class MainMenu : MonoBehaviour
         label.alignment = TextAlignmentOptions.Top;
         RectTransform rt = label.rectTransform;
         rt.anchoredPosition = new Vector2(0f, -30f);
-        rt.sizeDelta = new Vector2(1060f, 500f);
+        rt.sizeDelta = new Vector2(1180f, 500f);
     }
 
-    // Pasarela: en cada paso se ven solo 3 tarjetas grandes
+    // Pasarela: en cada paso se ven solo 2 o 3 tarjetas grandes
     void BuildWizard()
     {
         if (levelPanel == null) return;
@@ -362,14 +368,14 @@ public class MainMenu : MonoBehaviour
         float[] xs = { -410f, 0f, 410f };
         const float y = -150f;
 
-        // Paso 1: 4 modos (Clásico, Supervivencia, 2 Jugadores y Memoria), tarjetas más angostas
-        float[] modeXs = { -480f, -160f, 160f, 480f };
-        for (int i = 0; i < GameSession.ModeNames.Length; i++)
+        // Paso 1: Batalla o 2 Jugadores (el tutorial y el modo en línea tienen su propio botón)
+        float[] modeXs = { -260f, 260f };
+        for (int i = 0; i < Modes.Length; i++)
         {
-            int index = i;
-            Button mode = Clone(template, "Modo_" + i, new Vector2(modeXs[i], y), new Vector2(300f, 280f), () => SetMode(index));
-            SetCard(mode, GameSession.ModeNames[i], ModeShort[i], 32f);
-            stepButtons[0].Add(mode);
+            GameMode mode = Modes[i];
+            Button b = Clone(template, "Modo_" + i, new Vector2(modeXs[i], y), new Vector2(480f, 280f), () => SetMode(mode));
+            SetCard(b, GameSession.ModeName(mode), ModeShort[i], 40f);
+            stepButtons[0].Add(b);
         }
 
         for (int i = 0; i < 3; i++)
@@ -378,7 +384,8 @@ public class MainMenu : MonoBehaviour
 
             CharacterInfo c = GameSession.Characters[i];
             Button character = Clone(template, "Personaje_" + i, new Vector2(xs[i], y), size, () => SetCharacter(index));
-            SetCard(character, c.name, $"{c.description}\nVida {c.health:0} · Velocidad {c.speed:0.#} · Garfio {c.hookDamage:0}");
+            SetCard(character, c.name, $"{c.description}\nVelocidad {c.speed:0.#} · Alcance {c.hookRange:0.#} m · Recarga {c.hookCooldown:0.#} s", 38f);
+            AddPortrait(character, i);
             stepButtons[1].Add(character);
         }
 
@@ -416,6 +423,31 @@ public class MainMenu : MonoBehaviour
             TMP_Text label = back.GetComponentInChildren<TMP_Text>(true);
             if (label != null) label.text = "Atrás";
         }
+    }
+
+    // Retrato en pixel art del personaje arriba de su tarjeta (el texto baja para dejarle lugar)
+    static void AddPortrait(Button b, int kind)
+    {
+        Sprite[] frames = PixelArt.Frames("Personajes/" + SpriteCharacter.Kinds[kind] + "_azul", 32);
+        if (frames == null || frames.Length == 0) return;
+        var img = new GameObject("Retrato", typeof(RectTransform)).AddComponent<Image>();
+        img.transform.SetParent(b.transform, false);
+        img.sprite = frames[0];
+        img.preserveAspect = true;
+        img.raycastTarget = false;
+        RectTransform rt = img.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, -6f);
+        rt.sizeDelta = new Vector2(96f, 96f);
+        TMP_Text text = b.GetComponentInChildren<TMP_Text>(true);
+        if (text != null) text.margin = new Vector4(18f, 96f, 18f, 8f);
+    }
+
+    void Update()
+    {
+        // La etiqueta "¿Nuevo?" late suavemente para llamar la atención
+        if (tutorialBadge != null && tutorialBadge.gameObject.activeInHierarchy)
+            tutorialBadge.transform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(Time.unscaledTime * 5f));
     }
 
     // Tarjeta: nombre grande arriba y una descripción corta debajo

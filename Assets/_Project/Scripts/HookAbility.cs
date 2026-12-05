@@ -10,12 +10,10 @@ public class HookAbility : MonoBehaviour
     [SerializeField] Transform firePoint;
 
     [Header("Stats (la tienda los mejora)")]
-    public float damage = 35f;
     public float range = 15f;
     public float speed = 16f;                  // Velocidad de ida (lenta: da tiempo a reaccionar con la Fase)
     public float returnSpeedMultiplier = 1.6f; // La vuelta es más rápida
     public float cooldown = 3f;
-    public bool killOnPull = true; // El enemigo que llega jalado hasta ti muere al instante
 
     [Header("Control")]
     public bool usePlayerInput = true; // Apágalo en los bots
@@ -47,7 +45,7 @@ public class HookAbility : MonoBehaviour
         if (player == null) return;
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying) return;
 
-        if (InputMap.Hook(player.playerIndex)) TryFire(player.AimPoint);
+        if (InputMap.Hook(player.playerIndex)) TryFire(player.FreshAimPoint());
     }
 
     public bool TryFire(Vector3 targetPoint)
@@ -65,7 +63,8 @@ public class HookAbility : MonoBehaviour
         activeHook = Instantiate(hookPrefab, ChainOrigin, Quaternion.LookRotation(dir));
         activeHook.Launch(this, dir);
 
-        nextReadyTime = Time.time + cooldown;
+        // Con la runa de Furia el garfio recarga el doble de rápido
+        nextReadyTime = Time.time + cooldown * (Owner != null && Owner.Status.HasFury ? 0.5f : 1f);
         if (Owner != null && Owner.isPlayer) MatchStats.HooksFired++;
         OnFired?.Invoke();
         AudioManager.Play(Sfx.GarfioLanzar);

@@ -113,9 +113,7 @@ public class Simulador : MonoBehaviour
     void AplicarPersonaje(Unit u, string nombre)
     {
         CharacterInfo info = Info(nombre);
-        u.Health.AddMaxHealth(info.health - u.Health.Max);
-        var hook = u.GetComponent<HookAbility>();
-        if (hook != null) { hook.damage = info.hookDamage; hook.cooldown = info.hookCooldown; }
+        GameManager.ApplyHook(u, info);
         var sc = u.GetComponent<SpriteCharacter>();
         if (sc != null) sc.SetKind(Mathf.Max(0, System.Array.IndexOf(SpriteCharacter.Kinds, nombre)));
     }
@@ -132,8 +130,7 @@ public class Simulador : MonoBehaviour
             int nivel = u.team == TeamId.Azul ? nivelAzul : nivelRojo;
             if (u == exJugador && nivelJugador > 0) nivel = nivelJugador;
             if (bot.level != nivel) bot.ApplyDifficulty(nivel);
-            CharacterInfo info = Info(u.team == TeamId.Azul ? personajeAzul : personajeRojo);
-            bot.speedBonus = bot.moveSpeed * (info.speed / 6f - 1f);   // Veloz corre más, Orejón menos
+            bot.characterSpeed = Info(u.team == TeamId.Azul ? personajeAzul : personajeRojo).speed / 6f;   // Chasqui corre más, Orejón menos
         }
 
         if (Time.time - inicio >= segundos)

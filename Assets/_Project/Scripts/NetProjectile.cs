@@ -56,8 +56,7 @@ public class NetProjectile : MonoBehaviour
                     Destroy(gameObject);
                     return;
                 }
-                unit.Status.Root(ability.rootDuration);
-                unit.Health.TakeDamage(ability.damage, ability.gameObject);
+                unit.Status.Root(ability.rootDuration); // La red no hace daño: solo deja quieto
             }
             if (hitEffectPrefab != null) Instantiate(hitEffectPrefab, hit.point, Quaternion.identity);
             Destroy(gameObject);

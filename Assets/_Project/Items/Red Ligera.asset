@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e08e08e5049ea274dbd2f46e703b332a, type: 3}
-  m_Name: "Dash R\xE1pido"
+  m_Name: Red Ligera
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
-  itemName: "Dash R\xE1pido"
-  description: -1 s de recarga del dash
+  itemName: Red Ligera
+  description: "-1.5 s de recarga de la red"
   icon: {fileID: 0}
-  cost: 100
+  cost: 120
   maxLevel: 2
-  type: 7
-  amount: 1
+  type: 9
+  amount: 1.5

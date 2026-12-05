@@ -143,7 +143,6 @@ GameObject:
   - component: {fileID: 2312140542041045388}
   - component: {fileID: 2573664460757495332}
   - component: {fileID: 6919593046827036259}
-  - component: {fileID: 8267988660226000348}
   - component: {fileID: 734850436880324414}
   m_Layer: 6
   m_Name: Jugador
@@ -405,21 +404,6 @@ MonoBehaviour:
   duration: 1.5
   cooldown: 6
   usePlayerInput: 1
---- !u!114 &8267988660226000348
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4952372721357020888}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a2d648f0d1669a94199e25ae1b203a92, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AutoAttack
-  range: 1.8
-  damage: 15
-  interval: 1
 --- !u!114 &734850436880324414
 MonoBehaviour:
   m_ObjectHideFlags: 0

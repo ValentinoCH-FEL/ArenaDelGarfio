@@ -32,6 +32,9 @@ public class Health : MonoBehaviour
         }
     }
 
+    // El garfio elimina de un solo golpe
+    public void Kill(GameObject attacker) => TakeDamage(Mathf.Max(1f, Current), attacker);
+
     public void Heal(float amount)
     {
         if (IsDead) return;
@@ -43,16 +46,6 @@ public class Health : MonoBehaviour
     {
         maxHealth += amount;
         Current += amount;
-        OnChanged?.Invoke(Current, maxHealth);
-    }
-
-    // En línea, el invitado copia la vida que dice el anfitrión
-    public void SetRemote(float current, float max)
-    {
-        if (Mathf.Approximately(current, Current) && Mathf.Approximately(max, maxHealth)) return;
-        maxHealth = max;
-        Current = current;
-        IsDead = current <= 0f;
         OnChanged?.Invoke(Current, maxHealth);
     }
 

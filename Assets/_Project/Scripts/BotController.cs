@@ -27,7 +27,13 @@ public class BotController : MonoBehaviour
     [Header("Movimiento")]
     public float moveSpeed = 5f;
     public float speedBonus = 0f;                    // Lo suben las mejoras que compra el bot
+    public float characterSpeed = 1f;                // Chasqui > 1, Orejón < 1
     public float strafeDistance = 4f;
+
+    [Header("Tutorial")]
+    public bool holdStill;        // No camina (muñeco de práctica)
+    public bool holdFire;         // No lanza el garfio ni la red
+    public float extraHookDelay;  // Espera extra entre garfios (para dar tiempo a practicar)
 
     NavMeshAgent agent;
     Unit unit;
@@ -76,10 +82,10 @@ public class BotController : MonoBehaviour
         if (!AgentReady) return;
 
         bool playing = GameManager.Instance == null || GameManager.Instance.IsPlaying;
-        agent.isStopped = !playing || !unit.Status.CanMove;
+        agent.isStopped = !playing || !unit.Status.CanMove || holdStill;
         if (!playing) return;
 
-        agent.speed = (moveSpeed + speedBonus) * unit.Status.SpeedMultiplier;
+        agent.speed = (moveSpeed * characterSpeed + speedBonus) * unit.Status.SpeedMultiplier;
 
         if (Time.time >= nextThink)
         {
@@ -101,10 +107,11 @@ public class BotController : MonoBehaviour
 
         if (target == null)
         {
-            Wander();
-            TryHookRune();
+            if (!holdStill) Wander();
+            if (!holdFire) TryHookRune();
             return;
         }
+        if (holdFire && holdStill) return;
 
         // Moverse cerca del objetivo con un desplazamiento lateral al azar (el río va a lo largo del eje X)
         if (Time.time >= nextStrafe)
@@ -116,6 +123,7 @@ public class BotController : MonoBehaviour
         if (NavMesh.SamplePosition(goal, out NavMeshHit navHit, 6f, NavMesh.AllAreas))
             agent.SetDestination(navHit.position);
 
+        if (holdFire) return;
         bool targetRooted = target.Status.IsRooted;
         if (!targetRooted && Time.time < canShootAt) return; // Si está atrapado en la red, dispara sin esperar
 
@@ -133,7 +141,7 @@ public class BotController : MonoBehaviour
 
             Vector3 aim = targetRooted ? target.transform.position : PredictPosition(target, hook.speed, aimError);
             hook.TryFire(aim);
-            canShootAt = Time.time + 0.3f;
+            canShootAt = Time.time + 0.3f + extraHookDelay;
             return;
         }
 

@@ -2,12 +2,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Lo que el jugador elige en el menú (modo, personaje) y los controles de cada jugador.
-public enum GameMode { Clasico = 0, Supervivencia = 1, Versus = 2, Memoria = 3 }
+// (Los números 1 y 3 eran Supervivencia y Memoria, que se quitaron para dejar el juego más claro.)
+public enum GameMode { Clasico = 0, Versus = 2, Tutorial = 4, EnLinea = 5 }
 
 public class CharacterInfo
 {
     public string name, description, model;
-    public float health, speed, hookDamage, hookCooldown;
+    public float speed, hookCooldown, hookRange, hookSpeed;   // Todos mueren de un garfiazo: cambian en lo demás
 }
 
 public static class GameSession
@@ -15,29 +16,33 @@ public static class GameSession
     public const string ModeKey = "modo";
     public const string CharacterKey = "personaje";
 
-    public static readonly string[] ModeNames = { "Clásico", "Supervivencia", "2 Jugadores", "Memoria" };
-    public static readonly string[] ModeDescriptions =
+    public static string ModeName(GameMode m) => m switch
     {
-        "Clásico: tú y un aliado contra 2 bots. 7 kills ganan la ronda, mejor de 3.",
-        "Supervivencia: oleadas cada vez más fuertes. Tienes 3 vidas. ¿Hasta qué oleada llegas?",
-        "2 Jugadores en la misma PC. J2: flechas, punto = garfio, coma = red, guion = fase, M = escudo (o un mando).",
-        "Memoria: las runas del río se encienden en un orden. Memorízalo y engánchalas con el garfio en el mismo orden.",
+        GameMode.Versus => "2 Jugadores",
+        GameMode.Tutorial => "Tutorial",
+        GameMode.EnLinea => "En línea",
+        _ => "Batalla",
     };
 
     public static readonly CharacterInfo[] Characters =
     {
-        new CharacterInfo { name = "Guerrero", model = null, health = 100, speed = 6f, hookDamage = 35, hookCooldown = 3f,
-            description = "Soldado del Cusco: 100 de vida, sin puntos débiles." },
-        new CharacterInfo { name = "Chasqui", model = "Modelo_Veloz", health = 80, speed = 7.0f, hookDamage = 30, hookCooldown = 2.8f,
-            description = "Mensajero del Inca: 80 de vida, muy rápido y con recarga corta." },
-        new CharacterInfo { name = "Orejón", model = "Modelo_Tanque", health = 165, speed = 5.5f, hookDamage = 45, hookCooldown = 3.1f,
-            description = "Noble guerrero: 165 de vida y garfio pesado, pero lento." },
+        new CharacterInfo { name = "Guerrero", model = null, speed = 6f, hookCooldown = 3f, hookRange = 15f, hookSpeed = 16f,
+            description = "Soldado del Cusco: equilibrado, sin puntos débiles." },
+        new CharacterInfo { name = "Chasqui", model = "Modelo_Veloz", speed = 7f, hookCooldown = 3.3f, hookRange = 13.5f, hookSpeed = 16f,
+            description = "Mensajero del Inca: el más rápido para esquivar, pero su cadena es corta." },
+        new CharacterInfo { name = "Orejón", model = "Modelo_Tanque", speed = 5.4f, hookCooldown = 3.2f, hookRange = 17f, hookSpeed = 18f,
+            description = "Noble guerrero: garfio largo y veloz, pero camina lento." },
     };
 
     public static GameMode Mode
     {
-        // En línea se juega con las reglas de 2 Jugadores, sin cambiar el modo guardado
-        get => PartidaEnLinea.Activa ? GameMode.Versus : (GameMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, 3);
+        // En línea no se guarda: depende de si hay una sala abierta
+        get
+        {
+            if (PartidaEnLinea.Activa) return GameMode.EnLinea;
+            int m = PlayerPrefs.GetInt(ModeKey, 0);
+            return m == (int)GameMode.Versus || m == (int)GameMode.Tutorial ? (GameMode)m : GameMode.Clasico;
+        }
         set { PlayerPrefs.SetInt(ModeKey, (int)value); PlayerPrefs.Save(); }
     }
 
@@ -54,25 +59,24 @@ public static class GameSession
 public static class MatchStats
 {
     public static int Kills, Deaths, HooksFired, HooksHit, Reflects, Runes;
-    public static int MemoryHits, MemoryErrors, MemorySpan; // Modo Memoria
 
     public static int Accuracy => HooksFired == 0 ? 0 : Mathf.RoundToInt(100f * HooksHit / HooksFired);
 
-    public static int MemoryAccuracy => MemoryHits + MemoryErrors == 0 ? 0 : Mathf.RoundToInt(100f * MemoryHits / (MemoryHits + MemoryErrors));
-
-    public static void Reset() { Kills = Deaths = HooksFired = HooksHit = Reflects = Runes = MemoryHits = MemoryErrors = MemorySpan = 0; }
+    public static void Reset() { Kills = Deaths = HooksFired = HooksHit = Reflects = Runes = 0; }
 }
 
 // Controles. Jugador 1: WASD + mouse. Jugador 2: flechas y las teclas punto, coma, guion y M, o un mando.
+// En línea, el anfitrión usa playerIndex 1, 2 y 3 para las personas conectadas (sus controles llegan por la red).
 public static class InputMap
 {
     static Gamepad Pad(int player) => player == 1 ? Gamepad.current : null;
 
-    static bool IsRemote(int player) => player == 1 && PartidaEnLinea.EsAnfitrion;
+    static bool IsRemote(int player) => player >= 1 && PartidaEnLinea.EsAnfitrion;
+    static ControlesRed R(int player) => PartidaEnLinea.RemotoDe(player);
 
     public static Vector2 Move(int player)
     {
-        if (IsRemote(player)) return Vector2.ClampMagnitude(PartidaEnLinea.Remoto.mover, 1f);
+        if (IsRemote(player)) return Vector2.ClampMagnitude(R(player).mover, 1f);
         Vector2 v = Vector2.zero;
         var kb = Keyboard.current;
         if (kb != null)
@@ -107,7 +111,7 @@ public static class InputMap
 
     public static bool Hook(int player)
     {
-        if (IsRemote(player)) return PartidaEnLinea.Remoto.garfio;
+        if (IsRemote(player)) return R(player).garfio;
         var kb = Keyboard.current; var pad = Pad(player);
         if (player == 0)
             return VozControl.Pulsado(VozControl.Boton.Garfio) || (kb != null && kb.qKey.wasPressedThisFrame) || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
@@ -116,7 +120,7 @@ public static class InputMap
 
     public static bool Net(int player)
     {
-        if (IsRemote(player)) return PartidaEnLinea.Remoto.red;
+        if (IsRemote(player)) return R(player).red;
         var kb = Keyboard.current; var pad = Pad(player);
         if (player == 0)
             return VozControl.Pulsado(VozControl.Boton.Red) || (kb != null && kb.eKey.wasPressedThisFrame) || (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
@@ -125,7 +129,7 @@ public static class InputMap
 
     public static bool Phase(int player)
     {
-        if (IsRemote(player)) return PartidaEnLinea.Remoto.fase;
+        if (IsRemote(player)) return R(player).fase;
         var kb = Keyboard.current; var pad = Pad(player);
         if (player == 0) return VozControl.Pulsado(VozControl.Boton.Fase) || (kb != null && kb.spaceKey.wasPressedThisFrame);
         return (kb != null && kb.slashKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
@@ -133,7 +137,7 @@ public static class InputMap
 
     public static bool Shield(int player)
     {
-        if (IsRemote(player)) return PartidaEnLinea.Remoto.escudo;
+        if (IsRemote(player)) return R(player).escudo;
         var kb = Keyboard.current; var pad = Pad(player);
         if (player == 0) return VozControl.Pulsado(VozControl.Boton.Escudo) || (kb != null && kb.fKey.wasPressedThisFrame);
         return (kb != null && kb.mKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);

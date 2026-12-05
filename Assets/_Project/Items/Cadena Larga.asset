@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Cadena Larga
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Cadena Larga
-  description: +2 m de alcance del garfio
+  description: "+1.5 m de alcance del garfio"
   icon: {fileID: 0}
-  cost: 120
+  cost: 150
   maxLevel: 3
   type: 1
-  amount: 2
+  amount: 1.5

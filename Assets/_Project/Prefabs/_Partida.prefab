@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2c8439a16bc221a49b3f1e0cf9e1a910, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
-  killsToWinRound: 7
+  killsToWinRound: 10
   roundsToWin: 2
   respawnDelay: 4
   countdownSeconds: 3

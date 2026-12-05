@@ -1,8 +1,8 @@
 # Arena del Garfio
 
-Videojuego de habilidad, estrategia y **memoria** en **pixel art**, hecho en **Unity 6 (6000.5.4f1)** y basado en una historia real del Perú: la **guerra civil inca (1529-1532)** entre los ejércitos de **Huáscar (Cusco)** y **Atahualpa (Quito)**. Dos bandos separados por un río: la única forma de atacar es lanzar el garfio, atrapar al enemigo y arrastrarlo a tu orilla.
+Videojuego de habilidad y estrategia en **pixel art**, hecho en **Unity 6 (6000.5.4f1)** y basado en una historia real del Perú: la **guerra civil inca (1529-1532)** entre los ejércitos de **Huáscar (Cusco)** y **Atahualpa (Quito)**. Dos bandos separados por un río: la única forma de atacar es lanzar el garfio, atrapar al enemigo y arrastrarlo a tu orilla.
 
-> **Versión 3.1 (final):** pixel art, historia real, voz con género según DNI y detector de género por el tono, multijugador en línea entre Mac y Windows, niveles y efectos.
+> **Versión 4.0:** garfio de un golpe, hasta 4 jugadores en línea (2 contra 2), tutorial para nuevos, menú renovado y tienda rebalanceada.
 
 ![Nivel 1](Capturas/nivel1_pradera.jpg)
 
@@ -54,14 +54,13 @@ En la partida, la tecla **V** activa el control por voz:
 | Atacar hacia un lado | garfio arriba, garfio abajo izquierda, red derecha, red arriba derecha... |
 | Tienda | tienda, comprar uno ... comprar ocho, cerrar |
 | Juego | pausa, continuar, reintentar, siguiente, menú |
-| Modo Memoria | celeste, rosa, amarilla, café, morada, naranja |
 
 - **Windows:** activa Configuración → Privacidad → Voz y ten instalado el paquete de voz en español.
 - **Web:** usa Chrome o Edge y permite el micrófono.
 
 ## Jugar en línea con otra PC
 
-Botón **En línea**: uno pulsa **Crear sala** y comparte el código; el otro lo escribe y pulsa **Unirse**. El anfitrión elige el nivel. Funciona entre Windows y navegador (Mac o Windows). Usa Netcode for GameObjects y Unity Relay: el anfitrión simula la partida y el invitado envía sus controles. En línea no hay tienda, runas ni pausa.
+Botón **En línea (2-4)**: uno pulsa **Crear sala** y comparte el código; los demás lo escriben y pulsan **Unirse**. Juegan de 2 a 4 personas, 2 contra 2 (Cusco contra Quito); los puestos libres los ocupa un bot, y si alguien se desconecta un bot toma su lugar. El anfitrión elige el nivel. Funciona entre Windows y navegador (Mac o Windows). Usa Netcode for GameObjects y Unity Relay: el anfitrión simula la partida y el invitado envía sus controles. En línea no hay tienda, runas ni pausa.
 
 ## Controles
 
@@ -80,26 +79,24 @@ El jugador 2 también puede usar un mando.
 
 ## Características
 
-- **5 modos:** En línea, Clásico (tú y un aliado contra 2 bots, mejor de 3 rondas), Supervivencia (oleadas y récord), 2 Jugadores en la misma PC y **Memoria**.
-- **Modo Memoria · Runas de la Chakana (v3.0):** 6 runas del río se encienden en un orden; memorízalo y engánchalas con el garfio en el mismo orden. Cada nivel suma una runa (como la prueba de bloques de Corsi). 3 vidas, récord y estadísticas de aciertos y precisión. Código en `Assets/_Project/Scripts/MemoryMode.cs`.
-- **3 personajes:** Guerrero, Chasqui y Orejón, con distinta vida, velocidad y garfio.
-- **3 niveles en secuencia:** Chimborazo, Apurímac y Quipaipán. En el modo Clásico, ganar uno abre el siguiente.
-- **Efectos:** polvo al caminar, salpicadura en el río, destello y números de daño, chispas al reflejar y temblor de pantalla.
-- **Escudo** que devuelve el garfio al que lo lanzó.
+- **4 modos:** Batalla (tú y un aliado contra 2 bots, mejor de 3 rondas, 10 kills por ronda), 2 Jugadores en la misma PC, En línea (2 a 4 personas) y **Tutorial** paso a paso para nuevos.
+- **Garfio de un golpe:** si engancha a un enemigo, lo elimina al instante. La red lo deja quieto, la fase te hace intocable y el escudo refleja el garfio y aturde al que lo lanzó.
+- **3 personajes:** Guerrero (equilibrado), Chasqui (rápido, garfio corto) y Orejón (lento, garfio largo y veloz).
+- **3 niveles en secuencia:** Chimborazo, Apurímac y Quipaipán. En Batalla, ganar uno abre el siguiente.
+- **Efectos:** polvo al caminar, salpicadura en el río, estallido del color del bando al eliminar, chispas al reflejar, temblor de pantalla y nombres sobre cada personaje.
 - IA con 6 niveles que sube por ronda y cuando vas ganando.
-- Tienda con 8 mejoras, runas en el río, rachas y estadísticas al final de la partida.
+- Tienda con 8 mejoras (alcance, velocidad y recarga del garfio, red, fase, escudo, botas), runas en el río (velocidad, furia, oro y escudo), rachas y estadísticas al final de la partida.
 
 ## Presentación y capturas
 
 - Presentación final (PPTX y PDF): [`Entrega/Final`](Entrega/Final).
-- Presentación del modo Memoria y sus capturas: [`Entrega/Memoria`](Entrega/Memoria).
+- Presentación del antiguo modo Memoria (retirado en la v4.0): [`Entrega/Memoria`](Entrega/Memoria).
 
 ## Abrir el proyecto
 
 Abre esta carpeta con **Unity 6000.5.4f1** desde Unity Hub.
 
 - Compilar para Mac desde la terminal: `Unity -batchmode -quit -projectPath . -buildTarget StandaloneOSX -executeMethod MacBuild.Build` (sale en `Build/Mac`).
-- Prueba automática del modo Memoria: abre el juego compilado con `-capturas <carpeta>`; juega solo, guarda capturas y escribe `[AUTOTEST]` en el registro.
 
 ## Integrantes
 
