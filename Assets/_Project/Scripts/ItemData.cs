@@ -5,7 +5,7 @@ public enum UpgradeType
 {
     DanoGarfio, AlcanceGarfio, VelocidadGarfio, RecargaGarfio,   // DanoGarfio y VidaMaxima ya no se usan: el garfio mata de un golpe
     VidaMaxima, VelocidadMovimiento, DuracionRed, RecargaDash,
-    RecargaEscudo, RecargaRed
+    DuracionFase, RecargaRed      // DuracionFase usa el número que antes era la recarga del escudo
 }
 
 [CreateAssetMenu(fileName = "NuevoItem", menuName = "Arena del Garfio/Item de tienda")]
@@ -24,7 +24,6 @@ public class ItemData : ScriptableObject
         var hook = unit.GetComponent<HookAbility>();
         var net = unit.GetComponent<NetAbility>();
         var dash = unit.GetComponent<DashAbility>();
-        var shield = unit.GetComponent<ShieldAbility>();
         var player = unit.GetComponent<PlayerController>();
         var bot = unit.GetComponent<BotController>();
 
@@ -39,7 +38,7 @@ public class ItemData : ScriptableObject
                 break;
             case UpgradeType.DuracionRed: if (net) net.rootDuration += amount; break;
             case UpgradeType.RecargaDash: if (dash) dash.cooldown = Mathf.Max(1f, dash.cooldown - amount); break;
-            case UpgradeType.RecargaEscudo: if (shield) shield.cooldown = Mathf.Max(3f, shield.cooldown - amount); break;
+            case UpgradeType.DuracionFase: if (dash) dash.duration += amount; break;
             case UpgradeType.RecargaRed: if (net) net.cooldown = Mathf.Max(2f, net.cooldown - amount); break;
         }
     }

@@ -23,7 +23,7 @@ public class ComandosVoz : MonoBehaviour
     const string Ayuda =
         "<b>Moverte:</b> arriba · abajo · izquierda · derecha · arriba izquierda... · alto\n" +
         "<b>Atacar:</b> garfio · red (al más cercano) · garfio arriba · red abajo derecha... · runa\n" +
-        "<b>Defender:</b> escudo · fase\n" +
+        "<b>Esquivar:</b> fase\n" +
         "<b>Tienda:</b> tienda · comprar uno (hasta ocho) · cerrar\n" +
         "<b>Juego:</b> pausa · continuar · reintentar · siguiente · menú";
 
@@ -174,7 +174,6 @@ public class ComandosVoz : MonoBehaviour
             { "garfio", () => { Apuntar(Enemy(), HookSpeed()); VozControl.Pulsar(VozControl.Boton.Garfio); } },
             { "red", () => { Apuntar(Enemy(), NetSpeed()); VozControl.Pulsar(VozControl.Boton.Red); } },
             { "runa", () => { if (HookRune(Rune.Active.FirstOrDefault(r => r != null && !r.IsGrabbed))) VozControl.Pulsar(VozControl.Boton.Garfio); } },
-            { "escudo", () => VozControl.Pulsar(VozControl.Boton.Escudo) },
             { "fase", () => VozControl.Pulsar(VozControl.Boton.Fase) },
 
             { "tienda", () => { if (!PartidaEnLinea.Activa) FindAnyObjectByType<ShopUI>()?.Open(); } },

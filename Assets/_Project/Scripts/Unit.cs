@@ -36,10 +36,6 @@ public class Unit : MonoBehaviour
         lastPosition = transform.position;
         if (!All.Contains(this)) All.Add(this);
 
-        // Todos los que tienen garfio también tienen escudo
-        if (GetComponent<HookAbility>() != null && GetComponent<ShieldAbility>() == null)
-            gameObject.AddComponent<ShieldAbility>();
-
         // Todos los personajes se dibujan en pixel art
         if (GetComponent<SpriteCharacter>() == null)
             gameObject.AddComponent<SpriteCharacter>();

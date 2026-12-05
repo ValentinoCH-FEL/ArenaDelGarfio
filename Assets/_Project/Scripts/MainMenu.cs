@@ -19,7 +19,7 @@ public class MainMenu : MonoBehaviour
         "<color=#F2BE3C><b>REGLA DE ORO:</b></color> un garfiazo elimina al instante. 10 kills ganan la ronda, mejor de 3.\n\n" +
         "<b>W A S D</b>  Moverse      <b>Mouse</b>  Apuntar\n" +
         "<b>Clic izquierdo / Q</b>  Garfio      <b>Clic derecho / E</b>  Red (deja quieto, sin daño)\n" +
-        "<b>Espacio</b>  Fase (intocable 1.5 s)      <b>F</b>  Escudo (refleja el garfio y aturde)\n" +
+        "<b>Espacio</b>  Fase (intocable 1.5 s)      <b>Rocas</b>  Cúbrete detrás: se rompen a garfiazos\n" +
         "<b>B</b>  Tienda      <b>Esc</b>  Pausa      <b>V</b>  Control por voz\n\n" +
         "<color=#7CFC8A><b>Modos</b></color>  Historia (4 capítulos de la guerra real)  ·  Oleadas (3 vidas)  ·  Memoria (runas en orden)\n\n" +
         "<color=#F2BE3C><b>En línea</b></color>  Uno crea la sala y comparte el código; hasta 3 amigos lo escriben y pulsan Unirse.\n" +
@@ -37,7 +37,7 @@ public class MainMenu : MonoBehaviour
     {
         "La IA es más lenta y falla más. Ideal para empezar.",
         "Un reto equilibrado.",
-        "IA rápida y precisa, que esquiva y usa el escudo.",
+        "IA rápida y precisa, que esquiva con la fase.",
     };
     static readonly Color Normal = new Color(0.16f, 0.32f, 0.58f);
     static readonly Color Selected = new Color(0.95f, 0.55f, 0.15f);

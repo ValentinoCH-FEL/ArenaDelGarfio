@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 
 // Efectos en pixel art: polvo al caminar, salpicadura en el río, estallido al eliminar a alguien
-// y chispas al reflejar un garfio con el escudo.
+// y chispas cuando el garfio golpea.
 public static class Efectos
 {
     public static void Polvo(Vector3 pos)

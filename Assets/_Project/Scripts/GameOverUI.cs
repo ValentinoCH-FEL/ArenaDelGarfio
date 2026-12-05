@@ -63,7 +63,7 @@ public class GameOverUI : MonoBehaviour
             $"<size=80%><color=#C9D3E6>Tus estadísticas</color>\n" +
             $"Kills: <b>{MatchStats.Kills}</b>   ·   Muertes: <b>{MatchStats.Deaths}</b>\n" +
             $"Garfios acertados: <b>{MatchStats.HooksHit}/{MatchStats.HooksFired}</b> ({MatchStats.Accuracy}% de precisión)\n" +
-            $"Garfios reflejados: <b>{MatchStats.Reflects}</b>   ·   Runas: <b>{MatchStats.Runes}</b>   ·   Oro ganado: <b>{gold}</b></size>";
+            $"Runas: <b>{MatchStats.Runes}</b>   ·   Oro ganado: <b>{gold}</b></size>";
 
         if (titleText != null)
         {

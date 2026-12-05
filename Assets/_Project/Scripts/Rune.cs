@@ -2,19 +2,19 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Runa que flota en el río. Hay que engancharla con el garfio para traerla y recibir su poder.
-public enum RuneType { Velocidad, Furia, Oro, Escudo }
+public enum RuneType { Velocidad, Furia, Oro, Fase }
 
 [RequireComponent(typeof(Collider))]
 public class Rune : MonoBehaviour
 {
     public static readonly List<Rune> Active = new List<Rune>();
-    public static readonly string[] Names = { "Velocidad", "Furia", "Oro", "Escudo" };
+    public static readonly string[] Names = { "Velocidad", "Furia", "Oro", "Fase" };
     static readonly Color[] Colors =
     {
         new Color(0.2f, 0.9f, 1f),   // Velocidad
         new Color(1f, 0.25f, 0.25f), // Furia: el garfio recarga el doble de rápido
         new Color(1f, 0.85f, 0.2f),  // Oro
-        new Color(0.75f, 0.5f, 1f),  // Escudo: listo al instante
+        new Color(0.75f, 0.5f, 1f),  // Fase: lista al instante
     };
 
     [SerializeField] Renderer visual;
@@ -79,7 +79,7 @@ public class Rune : MonoBehaviour
             case RuneType.Velocidad: unit.Status.AddHaste(hasteSeconds); break;
             case RuneType.Furia: unit.Status.AddFury(furySeconds); break;
             case RuneType.Oro: if (unit.Wallet != null) unit.Wallet.Add(gold); break;
-            case RuneType.Escudo: unit.GetComponent<ShieldAbility>()?.ResetCooldown(); break;
+            case RuneType.Fase: unit.GetComponent<DashAbility>()?.ResetCooldown(); break;
         }
         if (unit.isPlayer) MatchStats.Runes++;
         AudioManager.Play(Sfx.Runa);

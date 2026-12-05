@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e08e08e5049ea274dbd2f46e703b332a, type: 3}
-  m_Name: "Escudo Rápido"
+  m_Name: Fase Larga
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
-  itemName: "Escudo Rápido"
-  description: "-2 s de recarga del escudo"
+  itemName: Fase Larga
+  description: "+0.4 s de fase (intocable)"
   icon: {fileID: 0}
   cost: 150
   maxLevel: 2
   type: 8
-  amount: 2
+  amount: 0.4

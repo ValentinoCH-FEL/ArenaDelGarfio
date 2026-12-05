@@ -16,6 +16,10 @@ public static class PixelSprites
         { 'c', new Color32(80, 170, 230, 255) },
         { 'G', new Color32(170, 176, 188, 255) }, // Metal
         { 'k', new Color32(40, 34, 30, 255) },
+        { 'S', new Color32(168, 166, 160, 255) }, // Piedra
+        { 's', new Color32(108, 104, 100, 255) },
+        { 'R', new Color32(214, 182, 120, 255) }, // Cuerda
+        { 'r', new Color32(150, 112, 66, 255) },
     };
 
     static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
@@ -73,6 +77,25 @@ public static class PixelSprites
         "kOOOOOOOOk",
         "kOOOOOOOOk",
         "kkkkkkkkkk");
+
+    public static Sprite Piedra => Get("piedra",
+        ".SSs.",
+        "SSSSs",
+        "SSSss",
+        ".sss.");
+
+    public static Sprite Nudo => Get("nudo",
+        ".rr.",
+        "rRRr",
+        "rRRr",
+        ".rr.");
+
+    public static Sprite Cuerda => Get("cuerda",
+        "R.....",
+        ".Rr...",
+        "..rR..",
+        "...rR.",
+        ".....r");
 
     // La primera fila es la de arriba
     static Sprite Get(string name, params string[] rows)

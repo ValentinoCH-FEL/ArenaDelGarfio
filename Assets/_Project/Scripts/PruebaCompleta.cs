@@ -255,19 +255,6 @@ public class PruebaCompleta : MonoBehaviour
         Check(seen.Contains("NumeroDeDano"), "Número de daño");
         Check(seen.Contains("onda"), "Salpicadura al arrastrarlo por el río");
 
-        // Escudo: el garfio se refleja y salen chispas
-        yield return Wait(2f);
-        Freeze();
-        enemy = Unit.All.FirstOrDefault(u => u.team != player.team && u.IsAlive);
-        Check(enemy != null && player.IsAlive, "Hay un enemigo para probar el escudo");
-        Place(player, new Vector3(0f, player.transform.position.y, 4f * side));
-        Place(enemy, new Vector3(0f, enemy.transform.position.y, -4f * side));
-        yield return Wait(0.5f);
-        seen.Clear();
-        player.GetComponent<ShieldAbility>().TryActivate();
-        enemy.GetComponent<HookAbility>().TryFire(player.transform.position);
-        yield return Watch(seen, 1.5f, "07_escudo");
-        Check(seen.Contains("chispa"), "Chispas al reflejar el garfio con el escudo");
     }
 
     IEnumerator Campaign()

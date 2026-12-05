@@ -40,7 +40,6 @@ public class BotController : MonoBehaviour
     HookAbility hook;
     NetAbility net;
     DashAbility dash;
-    ShieldAbility shield;
 
     Unit target;
     float nextThink, canShootAt, nextStrafe;
@@ -204,10 +203,8 @@ public class BotController : MonoBehaviour
 
     void TryDodge()
     {
-        if (shield == null) shield = GetComponent<ShieldAbility>();
         bool dashReady = dash != null && dash.IsReady;
-        bool shieldReady = shield != null && shield.IsReady && level >= 3; // Los bots fáciles no usan escudo
-        if (!dashReady && !shieldReady) return;
+        if (!dashReady) return;
 
         foreach (var h in HookProjectile.Active)
         {
@@ -220,8 +217,7 @@ public class BotController : MonoBehaviour
 
             if (Random.value > dodgeChance) return;
 
-            if (shieldReady && (!dashReady || Random.value < 0.35f)) shield.TryActivate();
-            else if (dashReady) dash.TryDash(transform.forward);
+            dash.TryDash(transform.forward);
             return;
         }
     }

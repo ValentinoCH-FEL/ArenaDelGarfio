@@ -138,35 +138,9 @@ public class HookProjectile : MonoBehaviour
             if (unit != null && unit == Ability.Owner) continue; // No engancharse a uno mismo
             if (unit != null && (!unit.IsAlive || !unit.Status.IsTargetable)) continue; // En fase lo atraviesa
 
-            // Escudo activo: el garfio se refleja contra su dueño
-            if (unit != null && unit.IsEnemyOf(Ability.Owner))
-            {
-                ShieldAbility shield = unit.GetComponent<ShieldAbility>();
-                if (shield != null && shield.IsActive)
-                {
-                    Reflect(hit, unit, shield);
-                    return;
-                }
-            }
             HandleHit(hit, unit);
             return;
         }
-    }
-
-    void Reflect(RaycastHit hit, Unit defender, ShieldAbility shield)
-    {
-        IsReturning = true;
-        transform.position += Direction * hit.distance;
-        if (hitEffectPrefab != null) Instantiate(hitEffectPrefab, transform.position, Quaternion.identity);
-        AudioManager.Play(Sfx.GarfioPared);
-        CameraFollow.Shake(0.3f, 0.2f);
-        Efectos.Chispas(transform.position);
-
-        // El que lanzó queda aturdido: es el momento de devolverle el golpe
-        Unit attacker = Ability.Owner;
-        if (defender.isPlayer) MatchStats.Reflects++;
-        if (GameManager.Instance != null) GameManager.Instance.Announce($"{defender.displayName}\n¡GARFIO REFLEJADO!");
-        attacker.Status.Root(shield.reflectRoot);
     }
 
     void HandleHit(RaycastHit hit, Unit target)
@@ -178,6 +152,8 @@ public class HookProjectile : MonoBehaviour
         if (target == null) // Chocó con una pared, roca o árbol
         {
             AudioManager.Play(Sfx.GarfioPared);
+            RocaRompible roca = hit.collider != null ? hit.collider.GetComponentInParent<RocaRompible>() : null;
+            if (roca != null) roca.Golpear(transform.position); // Las rocas aguantan 3 garfiazos
             return;
         }
 

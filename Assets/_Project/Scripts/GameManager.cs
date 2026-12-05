@@ -328,7 +328,6 @@ public class GameManager : MonoBehaviour
         var hook = u.GetComponent<HookAbility>(); if (hook != null) hook.usePlayerInput = on;
         var net = u.GetComponent<NetAbility>(); if (net != null) net.usePlayerInput = on;
         var dash = u.GetComponent<DashAbility>(); if (dash != null) dash.usePlayerInput = on;
-        var shield = u.GetComponent<ShieldAbility>(); if (shield != null) shield.usePlayerInput = on;
     }
 
     public void NotifyScoreChanged() => OnScoreChanged?.Invoke();
@@ -375,6 +374,7 @@ public class GameManager : MonoBehaviour
         firstBlood = false;
         foreach (var u in Unit.All)
             if (u != null) u.ResetToSpawn();
+        RocaRompible.RestaurarTodas();
 
         ApplyDifficulty();
         OnScoreChanged?.Invoke();

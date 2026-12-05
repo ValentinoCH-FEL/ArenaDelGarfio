@@ -60,14 +60,14 @@ public static class GameSession
 // Estadísticas del jugador 1 durante la partida (se muestran al final).
 public static class MatchStats
 {
-    public static int Kills, Deaths, HooksFired, HooksHit, Reflects, Runes;
+    public static int Kills, Deaths, HooksFired, HooksHit, Runes;
 
     public static int Accuracy => HooksFired == 0 ? 0 : Mathf.RoundToInt(100f * HooksHit / HooksFired);
 
     public static int MemoryHits, MemoryErrors, MemorySpan; // Modo Memoria
     public static int MemoryAccuracy => MemoryHits + MemoryErrors == 0 ? 0 : Mathf.RoundToInt(100f * MemoryHits / (MemoryHits + MemoryErrors));
 
-    public static void Reset() { Kills = Deaths = HooksFired = HooksHit = Reflects = Runes = MemoryHits = MemoryErrors = MemorySpan = 0; }
+    public static void Reset() { Kills = Deaths = HooksFired = HooksHit = Runes = MemoryHits = MemoryErrors = MemorySpan = 0; }
 }
 
 // Controles. Jugador 1: WASD + mouse. Jugador 2: flechas y las teclas punto, coma, guion y M, o un mando.
@@ -138,13 +138,5 @@ public static class InputMap
         var kb = Keyboard.current; var pad = Pad(player);
         if (player == 0) return VozControl.Pulsado(VozControl.Boton.Fase) || (kb != null && kb.spaceKey.wasPressedThisFrame);
         return (kb != null && kb.slashKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
-    }
-
-    public static bool Shield(int player)
-    {
-        if (IsRemote(player)) return R(player).escudo;
-        var kb = Keyboard.current; var pad = Pad(player);
-        if (player == 0) return VozControl.Pulsado(VozControl.Boton.Escudo) || (kb != null && kb.fKey.wasPressedThisFrame);
-        return (kb != null && kb.mKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
     }
 }

@@ -50,7 +50,7 @@ En la partida, la tecla **V** activa el control por voz:
 | Para | Di |
 |---|---|
 | Moverte | arriba, abajo, izquierda, derecha, arriba izquierda (y las demás diagonales), alto |
-| Atacar y defender | garfio, red (apuntan solos al enemigo más cercano), runa, escudo, fase |
+| Atacar y defender | garfio, red (apuntan solos al enemigo más cercano), runa, fase |
 | Atacar hacia un lado | garfio arriba, garfio abajo izquierda, red derecha, red arriba derecha... |
 | Tienda | tienda, comprar uno ... comprar ocho, cerrar |
 | Juego | pausa, continuar, reintentar, siguiente, menú |
@@ -72,7 +72,6 @@ Botón **En línea (2-4)**: uno pulsa **Crear sala** y comparte el código; los 
 | Q / clic izquierdo | Garfio |
 | E / clic derecho | Red (inmoviliza 2.5 s) |
 | Espacio | Fase (invulnerable 1.5 s) |
-| F | Escudo (refleja el garfio) |
 | B | Tienda |
 | Esc | Pausa |
 
@@ -82,13 +81,14 @@ Botón **En línea (2-4)**: uno pulsa **Crear sala** y comparte el código; los 
 - **Oleadas:** aguanta oleadas de soldados de Quito cada vez más fuertes (más enemigos, mejor IA y desde la oleada 3 compran mejoras). 3 vidas y récord.
 - **Memoria · Runas de la Chakana:** 6 runas del río se encienden en un orden; memorízalo y engánchalas con el garfio en el mismo orden. Cada nivel suma una runa (como la prueba de bloques de Corsi). 3 vidas, récord y estadísticas de aciertos y precisión.
 - **En línea** (2 a 4 personas, 2 contra 2) y **Tutorial** paso a paso para nuevos.
-- **Garfio de un golpe:** si engancha a un enemigo, lo elimina al instante. La red lo deja quieto, la fase te hace intocable y el escudo refleja el garfio y aturde al que lo lanzó.
+- **Garfio de un golpe:** si engancha a un enemigo, lo elimina al instante. La red lo deja quieto (se ve enredado y forcejeando) y la fase te hace intocable.
+- **Rocas rompibles:** sirven para cubrirse del garfio, pero aguantan 3 garfiazos y se rompen; vuelven a aparecer a los 20 s, así que nadie puede quedarse escondido.
 - **3 personajes:** Guerrero (equilibrado), Chasqui (rápido, garfio corto) y Orejón (lento, garfio largo y veloz).
 - **3 mapas:** Tomebamba (valle de los cañaris), Apurímac (cañón) y Chimborazo (páramo frío).
 - **Música** en cada apartado: una tranquila en el menú, el tutorial y la Memoria, y otra de batalla en Historia, Oleadas y En línea.
-- **Efectos:** polvo al caminar, salpicadura en el río, estallido del color del bando al eliminar, chispas al reflejar, temblor de pantalla y nombres sobre cada personaje.
+- **Efectos:** polvo al caminar, salpicadura en el río, estallido del color del bando al eliminar, escombros al golpear rocas, temblor de pantalla y nombres sobre cada personaje.
 - IA con 6 niveles que sube por ronda y cuando vas ganando.
-- Tienda con 8 mejoras (alcance, velocidad y recarga del garfio, red, fase, escudo, botas), runas en el río (velocidad, furia, oro y escudo), rachas y estadísticas al final de la partida.
+- Tienda con 8 mejoras (alcance, velocidad y recarga del garfio, red, fase, fase larga, botas), runas en el río (velocidad, furia, oro y fase), rachas y estadísticas al final de la partida.
 
 ## Presentación y capturas
 

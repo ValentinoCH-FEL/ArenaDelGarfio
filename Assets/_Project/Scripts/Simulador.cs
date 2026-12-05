@@ -95,7 +95,7 @@ public class Simulador : MonoBehaviour
         }
         agent.Warp(u.transform.position);
 
-        foreach (var ab in new MonoBehaviour[] { u.GetComponent<HookAbility>(), u.GetComponent<NetAbility>(), u.GetComponent<DashAbility>(), u.GetComponent<ShieldAbility>() })
+        foreach (var ab in new MonoBehaviour[] { u.GetComponent<HookAbility>(), u.GetComponent<NetAbility>(), u.GetComponent<DashAbility>() })
         {
             if (ab == null) continue;
             var f = ab.GetType().GetField("usePlayerInput");

@@ -11,7 +11,7 @@ public class Tutorial : MonoBehaviour
     public const string DoneKey = "tutorial_hecho";
     public static bool Hecho => PlayerPrefs.GetInt(DoneKey, 0) == 1;
 
-    const int TotalPasos = 8;
+    const int TotalPasos = 7;
 
     GameManager gm;
     Unit player, dummy;
@@ -102,18 +102,11 @@ public class Tutorial : MonoBehaviour
         yield return new WaitUntil(() => sawPhaseDodge);
         yield return Bien("¡Esquivado! La Fase tarda 6 s en volver.");
 
-        // 5. Escudo para reflejar
-        int reflects = MatchStats.Reflects;
-        Show(5, "EL ESCUDO", "Pulsa <b>F</b> justo antes de que te toque el garfio:\n" +
-                             "el escudo lo <b>refleja</b> y deja aturdido al que lo lanzó. ¡Ahí aprovechas!");
-        yield return new WaitUntil(() => MatchStats.Reflects > reflects);
-        yield return Bien("¡Reflejado! El escudo tarda 10 s en volver.");
-
-        // 6. Runa del río
+        // 5. Runa del río
         if (bot != null) bot.holdFire = true;
         int runes = MatchStats.Runes;
-        Show(6, "LAS RUNAS", "En el río flotan <b>runas</b>. Engánchala con el garfio para traerla:\n" +
-                             "<color=#33E6FF>velocidad</color>, <color=#FF4040>furia</color> (recargas al doble), <color=#FFD24A>oro</color> o <color=#BF80FF>escudo</color> listo.");
+        Show(5, "LAS RUNAS", "En el río flotan <b>runas</b>. Engánchala con el garfio para traerla:\n" +
+                             "<color=#33E6FF>velocidad</color>, <color=#FF4040>furia</color> (recargas al doble), <color=#FFD24A>oro</color> o <color=#BF80FF>fase</color> lista al instante.");
         while (MatchStats.Runes == runes)
         {
             if (rune == null && spawner != null && spawner.RunePrefab != null)
@@ -126,18 +119,18 @@ public class Tutorial : MonoBehaviour
         }
         yield return Bien("¡Runa tomada! Aparece una cada 20 s.");
 
-        // 7. Tienda
+        // 6. Tienda
         if (player.Wallet != null && player.Wallet.Gold < 300) player.Wallet.Add(300 - player.Wallet.Gold);
         shopWasOpen = false;
-        Show(7, "LA TIENDA", "Ganas oro con el tiempo y con cada kill. Pulsa <b>B</b> para abrir la <b>tienda</b>,\n" +
+        Show(6, "LA TIENDA", "Ganas oro con el tiempo y con cada kill. Pulsa <b>B</b> para abrir la <b>tienda</b>,\n" +
                              "compra una mejora y ciérrala con <b>B</b> otra vez.");
         yield return new WaitUntil(() => shopWasOpen && !ShopUI.IsOpen);
         yield return Bien("¡Listo! Las mejoras duran toda la partida.");
 
-        // 8. Práctica final
+        // 7. Práctica final
         if (bot != null) { bot.holdStill = false; bot.holdFire = false; bot.extraHookDelay = 1f; }
         kills = MatchStats.Kills;
-        Show(8, "¡A PRACTICAR!", "Ya sabes todo. Elimina <b>3 veces</b> al enemigo para terminar.\n" +
+        Show(7, "¡A PRACTICAR!", "Ya sabes todo. Elimina <b>3 veces</b> al enemigo para terminar.\n" +
                                  "Recuerda: muévete de lado para que no te atrapen.");
         while (MatchStats.Kills < kills + 3)
         {

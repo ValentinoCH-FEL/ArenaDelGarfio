@@ -18,6 +18,7 @@ public class DashAbility : MonoBehaviour
     public float CooldownPercent => cooldown <= 0f ? 0f : Mathf.Clamp01((nextReadyTime - Time.time) / cooldown);
 
     public void SetRemoteCooldown(float percent) => nextReadyTime = Time.time + percent * cooldown;
+    public void ResetCooldown() => nextReadyTime = Time.time; // Runa de fase
 
     float nextReadyTime;
     Unit owner;

@@ -298,6 +298,7 @@ public class PartidaEnLinea : MonoBehaviour
             gm.OnAnnouncement += text => Enviar("anuncio", text);
             gm.OnKill += (killer, victim) => Enviar("kill", a: units.IndexOf(killer), b: units.IndexOf(victim));
             Efectos.AlSacarChispas += EnviarChispas;
+            RocaRompible.AlCambiar += EnviarRoca;
         }
     }
 
@@ -318,7 +319,6 @@ public class PartidaEnLinea : MonoBehaviour
             var hook = u.GetComponent<HookAbility>(); if (hook != null) hook.usePlayerInput = false;
             var net = u.GetComponent<NetAbility>(); if (net != null) net.usePlayerInput = false;
             var dash = u.GetComponent<DashAbility>(); if (dash != null) dash.usePlayerInput = false;
-            var shield = u.GetComponent<ShieldAbility>(); if (shield != null) shield.usePlayerInput = false;
         }
     }
 
@@ -327,6 +327,7 @@ public class PartidaEnLinea : MonoBehaviour
         if (actual == this) actual = null;
         ServicioRed.Netcode.AlRecibir -= Recibir;
         Efectos.AlSacarChispas -= EnviarChispas;
+        RocaRompible.AlCambiar -= EnviarRoca;
     }
 
     // -----------------------------------------------------------------------------------------
@@ -387,7 +388,6 @@ public class PartidaEnLinea : MonoBehaviour
             c.garfio = InputMap.Hook(0);
             c.red = InputMap.Net(0);
             c.fase = InputMap.Phase(0);
-            c.escudo = InputMap.Shield(0);
             c.apuntar = me.transform.position + me.transform.forward * 12f;
 
             Camera cam = Camera.main;
@@ -419,7 +419,6 @@ public class PartidaEnLinea : MonoBehaviour
             var hook = u.GetComponent<HookAbility>();
             var net = u.GetComponent<NetAbility>();
             var dash = u.GetComponent<DashAbility>();
-            var shield = u.GetComponent<ShieldAbility>();
             var sprite = u.GetComponent<SpriteCharacter>();
 
             state.p = u.transform.position;
@@ -430,13 +429,11 @@ public class PartidaEnLinea : MonoBehaviour
             state.jalado = u.Status.IsPulled;
             state.veloz = u.Status.HasHaste;
             state.furia = u.Status.HasFury;
-            state.escudo = shield != null && shield.IsActive;
             state.dibujo = sprite != null ? sprite.Kind : 0;
             state.oro = u.Wallet != null ? u.Wallet.Gold : 0;
             state.recargaGarfio = hook != null ? hook.CooldownPercent : 0f;
             state.recargaRed = net != null ? net.CooldownPercent : 0f;
             state.recargaFase = dash != null ? dash.CooldownPercent : 0f;
-            state.esperaEscudo = shield != null ? shield.SecondsLeft : 0f;
         }
 
         foreach (var h in HookProjectile.Active)
@@ -454,6 +451,8 @@ public class PartidaEnLinea : MonoBehaviour
 
     static void Enviar(string type, string text = null, int a = 0, int b = 0) =>
         ServicioRed.Netcode.Enviar(new MensajeRed { tipo = type, texto = text, a = a, b = b });
+
+    static void EnviarRoca(int indice, int vida) => Enviar("roca", a: indice, b: vida);
 
     void EnviarChispas(Vector3 p) => ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "chispas", punto = p });
 
@@ -480,6 +479,7 @@ public class PartidaEnLinea : MonoBehaviour
             case "finRonda": gm.AvisarFinRonda((TeamId)m.a); break;
             case "fin": gm.AvisarFinPartida((TeamId)m.a); break;
             case "anuncio": gm.Announce(m.texto); break;
+            case "roca": RocaRompible.Aplicar(m.a, m.b); break;
             case "kill": gm.AvisarKill(At(m.a), At(m.b)); break;
             case "chispas": Efectos.Chispas(m.punto); AudioManager.Play(Sfx.GarfioPared); break;
         }
@@ -516,7 +516,6 @@ public class PartidaEnLinea : MonoBehaviour
             u.GetComponent<HookAbility>()?.SetRemoteCooldown(state.recargaGarfio);
             u.GetComponent<NetAbility>()?.SetRemoteCooldown(state.recargaRed);
             u.GetComponent<DashAbility>()?.SetRemoteCooldown(state.recargaFase);
-            u.GetComponent<ShieldAbility>()?.SetRemote(state.escudo, state.esperaEscudo);
         }
 
         gm.ApplyRemote(s.kills0, s.kills1, s.rondas0, s.rondas1, s.ronda, (GameState)s.fase);
