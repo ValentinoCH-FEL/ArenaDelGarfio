@@ -76,7 +76,7 @@ public class HUD : MonoBehaviour
         {
             gm.OnScoreChanged += UpdateScore;
             gm.OnCountdown += c => ShowCenter(c > 0 ? c.ToString() : "¡YA!", 0.8f);
-            gm.OnRoundEnded += t => ShowCenter(gm.IsVersus ? (t == TeamId.Azul ? "¡Ronda para el Jugador 1!" : "¡Ronda para el Jugador 2!") : t == gm.playerTeam ? "¡Ganaste la ronda!" : "Perdiste la ronda", 2.5f);
+            gm.OnRoundEnded += t => ShowCenter(t == gm.playerTeam ? "¡Ganaste la ronda!" : "Perdiste la ronda", 2.5f);
             gm.OnGameOver += _ => ClearMessages();
             gm.OnKill += AddKill;
             gm.OnAnnouncement += msg => announcements.Enqueue(msg);
@@ -214,16 +214,38 @@ public class HUD : MonoBehaviour
     void UpdateScore()
     {
         if (gm == null) return;
+        MemoryMode memory = MemoryMode.Instance;
+        if (gm.IsMemory && memory != null)
+        {
+            string phase = memory.CurrentPhase == MemoryMode.Phase.Memoriza ? "<color=#4DF2FF>MEMORIZA</color>"
+                         : memory.CurrentPhase == MemoryMode.Phase.Retencion ? "<color=#C9D3E6>RECUERDA...</color>"
+                         : memory.CurrentPhase == MemoryMode.Phase.Repite ? $"<color=#7CFC8A>REPITE {memory.Progress}/{memory.SequenceLength}</color>"
+                         : "<color=#C9D3E6>...</color>";
+            if (scoreText != null)
+                scoreText.text = $"<color=#F28C26>NIVEL {memory.Level}</color>   {phase}   <size=70%>Vidas: {memory.Lives}</size>";
+            if (roundText != null)
+                roundText.text = $"Runas de la Chakana  ·  Secuencia de {memory.SequenceLength}  ·  Récord: {MemoryMode.Record}  ·  {GameManager.DifficultyNames[GameManager.MenuDifficulty]}";
+            return;
+        }
+        if (gm.IsSurvival)
+        {
+            if (scoreText != null)
+                scoreText.text = $"<color=#F28C26>OLEADA {gm.Wave}</color>   <size=70%>{gm.WaveKills}/{gm.WaveGoal} kills   ·   Vidas: {gm.Lives}</size>";
+            if (roundText != null)
+                roundText.text = $"Oleadas  ·  Récord: oleada {GameManager.SurvivalRecord}  ·  {GameManager.DifficultyNames[GameManager.MenuDifficulty]} (IA {gm.Difficulty}/6)";
+            return;
+        }
         if (scoreText != null)
             scoreText.text = $"<color=#4FA3FF>CUSCO {gm.GetKills(TeamId.Azul)}</color>   -   " +
                              $"<color=#FF5A5A>{gm.GetKills(TeamId.Rojo)} QUITO</color>";
         if (roundText != null)
         {
-            string extra = gm.IsOnline ? "En línea" : gm.IsVersus ? "2 Jugadores" : gm.IsTutorial ? "Tutorial"
+            string extra = gm.IsOnline ? "En línea" : gm.IsTutorial ? "Tutorial"
                          : $"{GameManager.DifficultyNames[GameManager.MenuDifficulty]} (IA {gm.Difficulty}/6)";
+            string chapter = gm.IsHistory ? $"{Niveles.CapituloActual.lugar} {Niveles.CapituloActual.anio}  ·  " : "";
             roundText.text = gm.IsTutorial ? "Tutorial  ·  Practica sin presión: aquí no se pierde"
-                : $"Ronda {gm.Round}  ·  Rondas {gm.GetRoundsWon(TeamId.Azul)}-{gm.GetRoundsWon(TeamId.Rojo)}" +
-                  $"  ·  Meta {gm.killsToWinRound} kills  ·  {extra}";
+                : chapter + $"Ronda {gm.Round} ({gm.GetRoundsWon(TeamId.Azul)}-{gm.GetRoundsWon(TeamId.Rojo)})" +
+                  $"  ·  {gm.killsToWinRound} kills  ·  {extra}";
         }
     }
 

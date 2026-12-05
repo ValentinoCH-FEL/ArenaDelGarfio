@@ -79,8 +79,7 @@ public class StatusEffects : MonoBehaviour
     void UpdateVisibility()
     {
         Unit player = Unit.FindPlayer();
-        bool hiddenInBush = IsHidden && unit != null && player != null && unit.IsEnemyOf(player)
-                            && GameSession.Mode != GameMode.Versus; // Con 2 jugadores en una pantalla nadie se esconde
+        bool hiddenInBush = IsHidden && unit != null && player != null && unit.IsEnemyOf(player);
         bool hide = IsPhased || hiddenInBush;
         if (hide == invisible) return;
 

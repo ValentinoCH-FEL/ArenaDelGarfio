@@ -2,8 +2,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Lo que el jugador elige en el menú (modo, personaje) y los controles de cada jugador.
-// (Los números 1 y 3 eran Supervivencia y Memoria, que se quitaron para dejar el juego más claro.)
-public enum GameMode { Clasico = 0, Versus = 2, Tutorial = 4, EnLinea = 5 }
+// Historia: capítulos de la guerra civil inca en orden. Oleadas: aguantar enemigos cada vez más fuertes.
+// Memoria: repetir secuencias de runas con el garfio. (El 2 era el modo 2 Jugadores, que se quitó.)
+public enum GameMode { Historia = 0, Oleadas = 1, Memoria = 3, Tutorial = 4, EnLinea = 5 }
 
 public class CharacterInfo
 {
@@ -18,10 +19,11 @@ public static class GameSession
 
     public static string ModeName(GameMode m) => m switch
     {
-        GameMode.Versus => "2 Jugadores",
+        GameMode.Oleadas => "Oleadas",
+        GameMode.Memoria => "Memoria",
         GameMode.Tutorial => "Tutorial",
         GameMode.EnLinea => "En línea",
-        _ => "Batalla",
+        _ => "Historia",
     };
 
     public static readonly CharacterInfo[] Characters =
@@ -41,7 +43,7 @@ public static class GameSession
         {
             if (PartidaEnLinea.Activa) return GameMode.EnLinea;
             int m = PlayerPrefs.GetInt(ModeKey, 0);
-            return m == (int)GameMode.Versus || m == (int)GameMode.Tutorial ? (GameMode)m : GameMode.Clasico;
+            return m == (int)GameMode.Oleadas || m == (int)GameMode.Memoria || m == (int)GameMode.Tutorial ? (GameMode)m : GameMode.Historia;
         }
         set { PlayerPrefs.SetInt(ModeKey, (int)value); PlayerPrefs.Save(); }
     }
@@ -62,7 +64,10 @@ public static class MatchStats
 
     public static int Accuracy => HooksFired == 0 ? 0 : Mathf.RoundToInt(100f * HooksHit / HooksFired);
 
-    public static void Reset() { Kills = Deaths = HooksFired = HooksHit = Reflects = Runes = 0; }
+    public static int MemoryHits, MemoryErrors, MemorySpan; // Modo Memoria
+    public static int MemoryAccuracy => MemoryHits + MemoryErrors == 0 ? 0 : Mathf.RoundToInt(100f * MemoryHits / (MemoryHits + MemoryErrors));
+
+    public static void Reset() { Kills = Deaths = HooksFired = HooksHit = Reflects = Runes = MemoryHits = MemoryErrors = MemorySpan = 0; }
 }
 
 // Controles. Jugador 1: WASD + mouse. Jugador 2: flechas y las teclas punto, coma, guion y M, o un mando.

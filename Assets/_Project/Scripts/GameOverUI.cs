@@ -30,11 +30,22 @@ public class GameOverUI : MonoBehaviour
         string title, result;
         Color color = playerWon ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.3f, 0.3f);
 
-        if (gm.IsVersus)
+        if (gm.IsMemory)
         {
-            title = playerWon ? "¡GANA EL JUGADOR 1!" : "¡GANA EL JUGADOR 2!";
-            color = playerWon ? new Color(0.31f, 0.64f, 1f) : new Color(1f, 0.35f, 0.35f);
-            result = $"Rondas: Cusco (Huáscar) {gm.GetRoundsWon(TeamId.Azul)} - {gm.GetRoundsWon(TeamId.Rojo)} Quito (Atahualpa)";
+            title = gm.NewRecord ? "¡NUEVO RÉCORD!" : "FIN DE LA MEMORIA";
+            color = gm.NewRecord ? new Color(1f, 0.85f, 0.2f) : new Color(0.31f, 0.64f, 1f);
+            result = $"Secuencia más larga recordada: <b>{MatchStats.MemorySpan}</b> runas   ·   Récord: {MemoryMode.Record} runas";
+        }
+        else if (gm.IsSurvival)
+        {
+            title = gm.NewRecord ? "¡NUEVO RÉCORD!" : "FIN DE LAS OLEADAS";
+            result = $"Llegaste a la oleada {gm.Wave}   ·   Récord: oleada {GameManager.SurvivalRecord}";
+        }
+        else if (gm.IsHistory)
+        {
+            var c = Niveles.CapituloActual;
+            title = playerWon ? "¡VICTORIA!" : "DERROTA";
+            result = $"Capítulo {Niveles.Actual + 1}: {c.lugar} ({c.anio})   ·   Rondas: Cusco {gm.GetRoundsWon(TeamId.Azul)} - {gm.GetRoundsWon(TeamId.Rojo)} Quito";
         }
         else
         {
@@ -44,7 +55,11 @@ public class GameOverUI : MonoBehaviour
 
         Unit player = Unit.FindPlayer();
         int gold = player != null && player.Wallet != null ? player.Wallet.TotalEarned : 0;
-        string stats =
+        string stats = gm.IsMemory
+            ? $"<size=80%><color=#C9D3E6>Tus estadísticas</color>\n" +
+              $"Runas acertadas: <b>{MatchStats.MemoryHits}</b>   ·   Errores: <b>{MatchStats.MemoryErrors}</b>   ·   Precisión: <b>{MatchStats.MemoryAccuracy}%</b>\n" +
+              $"<color=#9AA6BD>Al final viste otra vez la secuencia correcta para reforzarla.</color></size>"
+            :
             $"<size=80%><color=#C9D3E6>Tus estadísticas</color>\n" +
             $"Kills: <b>{MatchStats.Kills}</b>   ·   Muertes: <b>{MatchStats.Deaths}</b>\n" +
             $"Garfios acertados: <b>{MatchStats.HooksHit}/{MatchStats.HooksFired}</b> ({MatchStats.Accuracy}% de precisión)\n" +
@@ -56,10 +71,10 @@ public class GameOverUI : MonoBehaviour
             titleText.color = color;
         }
         // Campaña: al ganar un nivel se puede pasar directo al siguiente
-        if (GameSession.Mode == GameMode.Clasico && playerWon)
+        if (GameSession.Mode == GameMode.Historia && playerWon)
         {
-            if (Niveles.Siguiente != null) AddNextButton();
-            else result = "¡Ganaste la campaña! El Cusco de Huáscar cambió la historia.\n" + result;
+            if (Niveles.HaySiguiente) AddNextButton();
+            else result = "¡Ganaste la guerra! El Cusco de Huáscar cambió la historia.\n" + result;
         }
         if (detailText != null) detailText.text = result + "\n" + stats;
 
@@ -75,10 +90,9 @@ public class GameOverUI : MonoBehaviour
         next.name = "Siguiente";
         next.transform.SetSiblingIndex(template.transform.GetSiblingIndex()); // Va primero
         next.onClick = new Button.ButtonClickedEvent();
-        string scene = Niveles.Siguiente;
-        next.onClick.AddListener(() => { AudioManager.Play(Sfx.Click); SceneLoader.Load(scene); });
+        next.onClick.AddListener(() => { AudioManager.Play(Sfx.Click); Niveles.JugarSiguiente(); });
         TMP_Text label = next.GetComponentInChildren<TMP_Text>(true);
-        if (label != null) label.text = "Siguiente nivel";
+        if (label != null) label.text = "Siguiente capítulo";
     }
 
     // Acomoda el título, el detalle y los botones para que entren las estadísticas

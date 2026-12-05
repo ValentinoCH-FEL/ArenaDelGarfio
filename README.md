@@ -2,7 +2,7 @@
 
 Videojuego de habilidad y estrategia en **pixel art**, hecho en **Unity 6 (6000.5.4f1)** y basado en una historia real del Perú: la **guerra civil inca (1529-1532)** entre los ejércitos de **Huáscar (Cusco)** y **Atahualpa (Quito)**. Dos bandos separados por un río: la única forma de atacar es lanzar el garfio, atrapar al enemigo y arrastrarlo a tu orilla.
 
-> **Versión 4.0:** garfio de un golpe, hasta 4 jugadores en línea (2 contra 2), tutorial para nuevos, menú renovado y tienda rebalanceada.
+> **Versión 4.0:** modo Historia con 4 capítulos de la guerra real, Oleadas y Memoria; garfio de un golpe; de 2 a 4 jugadores en línea eligiendo bando; tutorial para nuevos; música en cada apartado.
 
 ![Nivel 1](Capturas/nivel1_pradera.jpg)
 
@@ -54,35 +54,38 @@ En la partida, la tecla **V** activa el control por voz:
 | Atacar hacia un lado | garfio arriba, garfio abajo izquierda, red derecha, red arriba derecha... |
 | Tienda | tienda, comprar uno ... comprar ocho, cerrar |
 | Juego | pausa, continuar, reintentar, siguiente, menú |
+| Modo Memoria | celeste, rosa, amarilla, café, morada, naranja |
 
 - **Windows:** activa Configuración → Privacidad → Voz y ten instalado el paquete de voz en español.
 - **Web:** usa Chrome o Edge y permite el micrófono.
 
 ## Jugar en línea con otra PC
 
-Botón **En línea (2-4)**: uno pulsa **Crear sala** y comparte el código; los demás lo escriben y pulsan **Unirse**. Juegan de 2 a 4 personas, 2 contra 2 (Cusco contra Quito); los puestos libres los ocupa un bot, y si alguien se desconecta un bot toma su lugar. El anfitrión elige el nivel. Funciona entre Windows y navegador (Mac o Windows). Usa Netcode for GameObjects y Unity Relay: el anfitrión simula la partida y el invitado envía sus controles. En línea no hay tienda, runas ni pausa.
+Botón **En línea (2-4)**: uno pulsa **Crear sala** y comparte el código; los demás lo escriben y pulsan **Unirse**. Juegan de 2 a 4 personas, 2 contra 2 (Cusco contra Quito); cada uno (también el anfitrión) hace clic en un puesto libre para elegir su bando; los puestos vacíos los ocupa un bot, y si alguien se desconecta un bot toma su lugar. El anfitrión elige el nivel. Funciona entre Windows y navegador (Mac o Windows). Usa Netcode for GameObjects y Unity Relay: el anfitrión simula la partida y el invitado envía sus controles. En línea no hay tienda, runas ni pausa.
 
 ## Controles
 
-| Jugador 1 | Jugador 2 (modo 2 Jugadores) | Acción |
-|---|---|---|
-| W A S D | Flechas | Moverse |
-| Mouse | Dirección de movimiento | Apuntar |
-| Q / clic izquierdo | `.` | Garfio |
-| E / clic derecho | `,` | Red (inmoviliza 2.5 s) |
-| Espacio | `-` | Fase (invulnerable 1.5 s) |
-| F | M | Escudo (refleja el garfio) |
-| B | | Tienda |
-| Esc | | Pausa |
-
-El jugador 2 también puede usar un mando.
+| Tecla | Acción |
+|---|---|
+| W A S D | Moverse |
+| Mouse | Apuntar |
+| Q / clic izquierdo | Garfio |
+| E / clic derecho | Red (inmoviliza 2.5 s) |
+| Espacio | Fase (invulnerable 1.5 s) |
+| F | Escudo (refleja el garfio) |
+| B | Tienda |
+| Esc | Pausa |
 
 ## Características
 
-- **4 modos:** Batalla (tú y un aliado contra 2 bots, mejor de 3 rondas, 10 kills por ronda), 2 Jugadores en la misma PC, En línea (2 a 4 personas) y **Tutorial** paso a paso para nuevos.
+- **Modo Historia:** 4 capítulos con las batallas reales de la guerra, en orden: **Tomebamba** (1530, donde empezó), **Mullihambato** (1531, al pie del Chimborazo), **Cotabambas** (1532, río Apurímac) y **Quipaipán** (1532, la batalla final). Cada uno empieza contando qué pasó de verdad en ese lugar; los enemigos y la dificultad suben capítulo a capítulo, y ganar uno abre el siguiente.
+- **Oleadas:** aguanta oleadas de soldados de Quito cada vez más fuertes (más enemigos, mejor IA y desde la oleada 3 compran mejoras). 3 vidas y récord.
+- **Memoria · Runas de la Chakana:** 6 runas del río se encienden en un orden; memorízalo y engánchalas con el garfio en el mismo orden. Cada nivel suma una runa (como la prueba de bloques de Corsi). 3 vidas, récord y estadísticas de aciertos y precisión.
+- **En línea** (2 a 4 personas, 2 contra 2) y **Tutorial** paso a paso para nuevos.
 - **Garfio de un golpe:** si engancha a un enemigo, lo elimina al instante. La red lo deja quieto, la fase te hace intocable y el escudo refleja el garfio y aturde al que lo lanzó.
 - **3 personajes:** Guerrero (equilibrado), Chasqui (rápido, garfio corto) y Orejón (lento, garfio largo y veloz).
-- **3 niveles en secuencia:** Chimborazo, Apurímac y Quipaipán. En Batalla, ganar uno abre el siguiente.
+- **3 mapas:** Tomebamba (valle de los cañaris), Apurímac (cañón) y Chimborazo (páramo frío).
+- **Música** en cada apartado: una tranquila en el menú, el tutorial y la Memoria, y otra de batalla en Historia, Oleadas y En línea.
 - **Efectos:** polvo al caminar, salpicadura en el río, estallido del color del bando al eliminar, chispas al reflejar, temblor de pantalla y nombres sobre cada personaje.
 - IA con 6 niveles que sube por ronda y cuando vas ganando.
 - Tienda con 8 mejoras (alcance, velocidad y recarga del garfio, red, fase, escudo, botas), runas en el río (velocidad, furia, oro y escudo), rachas y estadísticas al final de la partida.
@@ -90,7 +93,7 @@ El jugador 2 también puede usar un mando.
 ## Presentación y capturas
 
 - Presentación final (PPTX y PDF): [`Entrega/Final`](Entrega/Final).
-- Presentación del antiguo modo Memoria (retirado en la v4.0): [`Entrega/Memoria`](Entrega/Memoria).
+- Presentación del modo Memoria y sus capturas: [`Entrega/Memoria`](Entrega/Memoria).
 
 ## Abrir el proyecto
 

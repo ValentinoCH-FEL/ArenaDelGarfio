@@ -10,13 +10,14 @@ using UnityEngine.InputSystem;
 //  - Cada INVITADO solo envía sus controles y dibuja lo que el anfitrión le manda.
 // Así todos ven siempre el mismo marcador.
 //
-// Puestos: 0 = anfitrión (Cusco) · 1 = Quito · 2 = Cusco · 3 = Quito
+// Puestos: 0 y 2 = Cusco · 1 y 3 = Quito. Cada persona (también el anfitrión) elige su puesto en la sala
+// haciendo clic en uno libre; los que quedan vacíos los ocupa un bot.
 [DefaultExecutionOrder(100)]
 public class PartidaEnLinea : MonoBehaviour
 {
     const float SendInterval = 1f / 30f;
     public const int Puestos = RedNetcode.MaxJugadores;
-    static readonly int[] OrdenDeLlegada = { 1, 2, 3 };   // El 2.º jugador va a Quito, el 3.º con el anfitrión...
+    static readonly int[] OrdenDeLlegada = { 1, 2, 3, 0 };   // Al entrar se ocupa el primer puesto libre (luego se puede cambiar)
 
     public static bool Activa { get; private set; }
     public static bool EsAnfitrion => Activa && ServicioRed.Netcode.SoyAnfitrion;
@@ -25,15 +26,21 @@ public class PartidaEnLinea : MonoBehaviour
     // Sala: nombre de quien ocupa cada puesto ("" = bot). El anfitrión la manda a todos.
     public static readonly List<string> Nombres = new List<string> { "", "", "", "" };
     public static int MiPuesto { get; private set; }
+    static bool puestoAsignado;
+    public static int PuestoAnfitrion { get; private set; }   // Dónde se sentó el anfitrión (para marcarlo en la sala)
     public static event Action AlCambiarSala;
     public static event Action<string> AlRechazar;
     public static int Personas => Nombres.Count(n => !string.IsNullOrEmpty(n));
 
     public static TeamId EquipoDe(int puesto) => puesto % 2 == 0 ? TeamId.Azul : TeamId.Rojo;
 
-    // Controles de cada invitado, que el anfitrión aplica a su personaje (playerIndex = puesto)
+    // Controles de cada invitado, que el anfitrión aplica a su personaje.
+    // playerIndex 0 es siempre el anfitrión; los invitados usan el número de su puesto, y el que se sienta en
+    // el puesto 0 usa el número del puesto que dejó libre el anfitrión.
     static readonly ControlesRed[] remotos = { new ControlesRed(), new ControlesRed(), new ControlesRed(), new ControlesRed() };
-    public static ControlesRed RemotoDe(int puesto) => remotos[Mathf.Clamp(puesto, 0, Puestos - 1)];
+    public static ControlesRed RemotoDe(int indice) => remotos[PuestoDeIndice(indice)];
+    static int IndiceDePuesto(int puesto) => puesto == 0 ? MiPuesto : puesto;
+    static int PuestoDeIndice(int indice) => Mathf.Clamp(indice == MiPuesto ? 0 : indice, 0, Puestos - 1);
 
     // La prueba automática pone aquí controles fingidos
     public static ControlesRed ControlesDePrueba;
@@ -70,12 +77,13 @@ public class PartidaEnLinea : MonoBehaviour
         for (int i = 0; i < Puestos; i++) Nombres[i] = "";
         puestoDe.Clear();
         MiPuesto = 0;
+        puestoAsignado = false;
         if (suscrito) return;
         suscrito = true;
         RedNetcode red = ServicioRed.Netcode;
         red.AlRecibir += RecibirDeSala;
         red.AlDesconectarse += Desconectado;
-        red.AlCrearSala += _ => { Vaciar(); Nombres[0] = MiNombre; AlCambiarSala?.Invoke(); };
+        red.AlCrearSala += _ => { Vaciar(); MiPuesto = PuestoAnfitrion = 0; puestoAsignado = true; Nombres[0] = MiNombre; AlCambiarSala?.Invoke(); };
         red.AlEntrarInvitado += EntroInvitado;
         red.AlSalirInvitado += SalioInvitado;
         red.AlConectarseOtroJugador += () =>
@@ -93,8 +101,9 @@ public class PartidaEnLinea : MonoBehaviour
     static void EntroInvitado(ulong id)
     {
         RedNetcode red = ServicioRed.Netcode;
-        int libre = OrdenDeLlegada.FirstOrDefault(p => string.IsNullOrEmpty(Nombres[p]));
-        if (Activa || libre == 0)
+        if (string.IsNullOrEmpty(Nombres[MiPuesto])) Nombres[MiPuesto] = MiNombre; // El puesto del anfitrión nunca queda libre
+        int libre = OrdenDeLlegada.Where(p => string.IsNullOrEmpty(Nombres[p])).DefaultIfEmpty(-1).First();
+        if (Activa || libre < 0)
         {
             red.EnviarA(id, new MensajeRed { tipo = "rechazo", texto = Activa ? "La partida ya empezó" : "La sala está llena (4 jugadores)" });
             return;
@@ -125,16 +134,32 @@ public class PartidaEnLinea : MonoBehaviour
         }
     }
 
+    // Clic en un puesto de la sala: el anfitrión se mueve solo; el invitado se lo pide al anfitrión
+    public static void ElegirPuesto(int puesto)
+    {
+        RedNetcode red = ServicioRed.Netcode;
+        if (Activa || puesto < 0 || puesto >= Puestos || !string.IsNullOrEmpty(Nombres[puesto])) return;
+        if (red.SoyAnfitrion)
+        {
+            Nombres[puesto] = string.IsNullOrEmpty(Nombres[MiPuesto]) ? MiNombre : Nombres[MiPuesto];
+            if (puesto != MiPuesto) Nombres[MiPuesto] = "";
+            MiPuesto = puesto;
+            EnviarSala();
+        }
+        else if (red.Conectado) red.Enviar(new MensajeRed { tipo = "cambiar", a = puesto });
+    }
+
     static void EnviarSala()
     {
-        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "sala", nombres = new List<string>(Nombres) });
+        PuestoAnfitrion = MiPuesto;
+        ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "sala", a = MiPuesto, nombres = new List<string>(Nombres) });
         AlCambiarSala?.Invoke();
     }
 
     // El anfitrión elige el nivel y todos cargan la misma arena
     public static void Empezar(string scene)
     {
-        if (string.IsNullOrEmpty(Nombres[0])) Nombres[0] = MiNombre;
+        if (string.IsNullOrEmpty(Nombres[MiPuesto])) Nombres[MiPuesto] = MiNombre;
         ServicioRed.Netcode.Enviar(new MensajeRed { tipo = "cargar", texto = scene, a = GameManager.MenuDifficulty, nombres = new List<string>(Nombres) });
         Cargar(scene);
     }
@@ -166,19 +191,28 @@ public class PartidaEnLinea : MonoBehaviour
                 EnviarSala();
             }
             else if (m.tipo == "listo" && puestoDe.TryGetValue(m.de, out int q)) listos[q] = Mathf.Clamp(m.a, 0, GameSession.Characters.Length - 1);
+            else if (m.tipo == "cambiar" && !Activa && puestoDe.TryGetValue(m.de, out int desde)
+                     && m.a >= 0 && m.a < Puestos && string.IsNullOrEmpty(Nombres[m.a]))
+            {
+                Nombres[m.a] = Nombres[desde];
+                Nombres[desde] = "";
+                puestoDe[m.de] = m.a;
+                red.EnviarA(m.de, new MensajeRed { tipo = "puesto", a = m.a });
+                EnviarSala();
+            }
             return;
         }
 
         switch (m.tipo)
         {
-            case "puesto": MiPuesto = Mathf.Clamp(m.a, 1, Puestos - 1); AlCambiarSala?.Invoke(); break;
-            case "sala": CopiarNombres(m.nombres); AlCambiarSala?.Invoke(); break;
+            case "puesto": MiPuesto = Mathf.Clamp(m.a, 0, Puestos - 1); puestoAsignado = true; AlCambiarSala?.Invoke(); break;
+            case "sala": CopiarNombres(m.nombres); PuestoAnfitrion = m.a; AlCambiarSala?.Invoke(); break;
             case "rechazo":
                 red.Salir();
                 AlRechazar?.Invoke(m.texto);
                 break;
             case "cargar":
-                if (MiPuesto <= 0 || Array.IndexOf(Niveles.Escenas, m.texto) < 0) break;
+                if (!puestoAsignado || Array.IndexOf(Niveles.Escenas, m.texto) < 0) break;
                 CopiarNombres(m.nombres);
                 PlayerPrefs.SetInt(GameManager.DifficultyKey, m.a);
                 Cargar(m.texto);
@@ -209,34 +243,36 @@ public class PartidaEnLinea : MonoBehaviour
 
     public static void PrepararUnidades(GameManager gm)
     {
-        Unit host = Unit.All.FirstOrDefault(u => u != null && u.team == TeamId.Azul && u.isPlayer);
-        Unit aliado = Unit.All.FirstOrDefault(u => u != null && u.team == TeamId.Azul && u != host);
+        Unit primero = Unit.All.FirstOrDefault(u => u != null && u.team == TeamId.Azul && u.isPlayer);
+        Unit aliado = Unit.All.FirstOrDefault(u => u != null && u.team == TeamId.Azul && u != primero);
         List<Unit> rojos = Unit.All.Where(u => u != null && u.team == TeamId.Rojo).OrderBy(u => u.SpawnPosition.x).ToList();
-        unidadDe[0] = host;
+        unidadDe[0] = primero;
         unidadDe[1] = rojos.Count > 0 ? rojos[0] : null;
         unidadDe[2] = aliado;
         unidadDe[3] = rojos.Count > 1 ? rojos[1] : null;
 
+        bool anfitrion = ServicioRed.Netcode.SoyAnfitrion;
+        Unit mio = unidadDe[Mathf.Clamp(MiPuesto, 0, Puestos - 1)];
         for (int p = 0; p < Puestos; p++)
         {
             Unit u = unidadDe[p];
             if (u == null) continue;
             bool persona = !string.IsNullOrEmpty(Nombres[p]);
             u.displayName = persona ? Nombres[p] : u.displayName + " (bot)";
-            if (ServicioRed.Netcode.SoyAnfitrion && persona && p > 0) GameManager.ConvertToPlayer(u, p);
+            if (!anfitrion) continue;
+
+            // En el anfitrión: su puesto lo maneja él (playerIndex 0), los de los invitados llegan por la red
+            // y los vacíos son bots (el personaje que trae la escena como jugador pasa a bot si nadie lo eligió)
+            if (u == mio) GameManager.ConvertToPlayer(u, 0);
+            else if (persona) GameManager.ConvertToPlayer(u, IndiceDePuesto(p));
+            else if (u.GetComponent<PlayerController>() != null) GameManager.ConvertToBot(u);
         }
 
-        if (ServicioRed.Netcode.SoyAnfitrion)
-        {
-            gm.ApplyCharacter(host, GameSession.Character);
-            return;
-        }
-
-        // Invitado: su personaje es el de su puesto (la cámara y la interfaz lo siguen a él)
-        Unit mio = unidadDe[Mathf.Clamp(MiPuesto, 0, Puestos - 1)];
+        // Cada PC sigue a su propio personaje (la cámara y la interfaz)
         foreach (Unit u in Unit.All)
             if (u != null) u.isPlayer = u == mio;
         if (mio != null) gm.playerTeam = mio.team;
+        if (anfitrion && mio != null) gm.ApplyCharacter(mio, GameSession.Character);
     }
 
     void Start()

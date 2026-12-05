@@ -13,6 +13,7 @@ public class PruebaRed : MonoBehaviour
     bool host;
     string folder;
     int invitados = 1;
+    bool cambiar;   // -cambiar-puestos: el anfitrión se pasa a Quito y el invitado se sienta en el puesto 0 de Cusco
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -27,6 +28,7 @@ public class PruebaRed : MonoBehaviour
         test.host = args[i + 1] == "anfitrion";
         test.folder = args[i + 2];
         if (i + 3 < args.Length && int.TryParse(args[i + 3], out int n)) test.invitados = Mathf.Clamp(n, 1, 3);
+        test.cambiar = System.Array.IndexOf(args, "-cambiar-puestos") >= 0;
     }
 
     IEnumerator Start()
@@ -36,7 +38,16 @@ public class PruebaRed : MonoBehaviour
 
         PartidaEnLinea.Suscribir();
         RedNetcode net = ServicioRed.Netcode;
-        if (host) net.CrearLocal();
+        if (host)
+        {
+            net.CrearLocal();
+            if (cambiar)
+            {
+                yield return new WaitForSeconds(0.5f);
+                PartidaEnLinea.ElegirPuesto(1);
+                Log("El anfitrión se cambió al puesto " + PartidaEnLinea.MiPuesto);
+            }
+        }
         else
         {
             yield return new WaitForSeconds(2f);
@@ -48,10 +59,20 @@ public class PruebaRed : MonoBehaviour
         Log("Conectado = " + net.Conectado);
         if (!net.Conectado) { Application.Quit(1); yield break; }
 
+        if (cambiar && !host)
+        {
+            yield return new WaitForSeconds(2f);
+            Log("Al entrar me tocó el puesto " + PartidaEnLinea.MiPuesto);
+            PartidaEnLinea.ElegirPuesto(0);
+            yield return new WaitForSeconds(1.5f);
+            Log("Después de elegir: puesto " + PartidaEnLinea.MiPuesto + "  sala: " + string.Join(", ", PartidaEnLinea.Nombres));
+        }
+
         if (host)
         {
             limit = Time.realtimeSinceStartup + 40f;
             yield return new WaitUntil(() => PartidaEnLinea.Personas >= 1 + invitados || Time.realtimeSinceStartup > limit);
+            if (cambiar) yield return new WaitForSeconds(5f); // Deja que el invitado se cambie de puesto
             Log("En la sala: " + string.Join(", ", PartidaEnLinea.Nombres));
             yield return new WaitForSeconds(1f);
             PartidaEnLinea.Empezar("Arena01");

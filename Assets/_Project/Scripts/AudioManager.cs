@@ -25,7 +25,8 @@ public class AudioManager : MonoBehaviour
     [SerializeField] AudioSource sfxSource;
     [SerializeField] AudioClip menuMusic;
     [SerializeField] AudioClip battleMusic;
-    [SerializeField] bool musicEnabled = false; // Música de fondo apagada
+    [SerializeField] bool musicEnabled = true;
+    [SerializeField, Range(0f, 1f)] float musicVolume = 0.45f; // La música va más baja que los efectos
     [SerializeField] string menuSceneName = "MainMenu";
     [SerializeField] SoundEntry[] sounds;
 
@@ -43,6 +44,7 @@ public class AudioManager : MonoBehaviour
         if (sfxSource == null) sfxSource = gameObject.AddComponent<AudioSource>();
         musicSource.loop = true;
         musicSource.playOnAwake = false;
+        musicSource.volume = musicVolume;
         sfxSource.playOnAwake = false;
 
         AudioListener.volume = PlayerPrefs.GetFloat("volumen", 0.8f);
@@ -54,12 +56,20 @@ public class AudioManager : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (Instance != this) return;
-        PlayMusic(scene.name == menuSceneName ? menuMusic : battleMusic);
+        PlayMusic(MusicFor(scene.name));
+    }
+
+    // Cada apartado con su música: el menú, el tutorial y la Memoria (que pide concentración) con la tranquila;
+    // Historia, Oleadas y En línea con la de batalla
+    AudioClip MusicFor(string sceneName)
+    {
+        if (sceneName == menuSceneName) return menuMusic;
+        GameMode mode = GameSession.Mode;
+        return mode == GameMode.Tutorial || mode == GameMode.Memoria ? menuMusic : battleMusic;
     }
 
     public void PlayMusic(AudioClip clip)
     {
-        // Música desactivada: para volver a activarla, poner musicEnabled en true (los efectos de sonido siguen igual)
         if (!musicEnabled)
         {
             if (musicSource != null && musicSource.isPlaying) musicSource.Stop();

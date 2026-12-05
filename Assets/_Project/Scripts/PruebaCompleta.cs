@@ -212,7 +212,7 @@ public class PruebaCompleta : MonoBehaviour
     {
         MainMenu menu = FindAnyObjectByType<MainMenu>();
         menu.ShowLevels();
-        menu.SetMode(GameMode.Clasico);
+        menu.SetMode(GameMode.Historia);
         menu.SetCharacter(0);
         yield return null;
         Click(Find("Menu/PanelNiveles/Dificultad_1"));
@@ -225,7 +225,7 @@ public class PruebaCompleta : MonoBehaviour
 
     IEnumerator Effects()
     {
-        GameSession.Mode = GameMode.Clasico;
+        GameSession.Mode = GameMode.Historia;
         SceneLoader.Load("Arena01");
         yield return WaitPlaying();
         Freeze();

@@ -207,13 +207,12 @@ public class Tutorial : MonoBehaviour
 
         RectTransform box = UIPixel.Ventana(canvas.transform, "TutorialFin", new Vector2(980f, 460f));
         UIPixel.Texto(box, "Titulo", "¡TUTORIAL COMPLETO!", 60f, new Vector2(0f, -40f), new Vector2(940f, 80f), font, new Color(1f, 0.85f, 0.2f));
-        UIPixel.Texto(box, "Texto", "Ya estás listo para la guerra civil inca.\nEmpieza la campaña contra los bots o juega en línea con tus amigos.",
+        UIPixel.Texto(box, "Texto", "Ya estás listo para la guerra civil inca.\nEmpieza el modo Historia o juega en línea con tus amigos.",
                       28f, new Vector2(0f, -140f), new Vector2(900f, 100f), font);
-        UIPixel.Boton(box, "Batalla", "¡A la batalla!", new Vector2(-220f, -300f), new Vector2(400f, 80f), font, () =>
+        UIPixel.Boton(box, "Batalla", "Modo Historia", new Vector2(-220f, -300f), new Vector2(400f, 80f), font, () =>
         {
             AudioManager.Play(Sfx.Click);
-            GameSession.Mode = GameMode.Clasico;
-            SceneLoader.Load(Niveles.Escenas[0]);
+            Niveles.Jugar(0);
         }, UIPixel.Naranja);
         UIPixel.Boton(box, "Menu", "Menú principal", new Vector2(220f, -300f), new Vector2(400f, 80f), font, () =>
         {

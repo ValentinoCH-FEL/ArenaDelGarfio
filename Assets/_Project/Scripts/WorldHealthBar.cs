@@ -31,6 +31,8 @@ public class WorldHealthBar : MonoBehaviour
         foreach (Image img in GetComponentsInChildren<Image>())
             if (img != fill) img.color = new Color(0.03f, 0.04f, 0.08f, 0.75f);
 
+        Transform old = transform.Find("Nombre"); // Un refuerzo copiado de otro trae su etiqueta: se rehace
+        if (old != null) DestroyImmediate(old.gameObject);
         var go = new GameObject("Nombre", typeof(RectTransform));
         go.transform.SetParent(transform, false);
         var lr = (RectTransform)go.transform;

@@ -27,7 +27,7 @@ public class PantallaEnLinea : MonoBehaviour
     void Construir(RectTransform box, TMP_FontAsset font)
     {
         UIPixel.Texto(box, "Titulo", "PARTIDA EN LÍNEA", 50f, new Vector2(0f, -26f), new Vector2(1100f, 64f), font, UIPixel.Naranja);
-        UIPixel.Texto(box, "Ayuda", "De 2 a 4 jugadores, 2 contra 2. Si falta gente, un bot toma su lugar.", 26f,
+        UIPixel.Texto(box, "Ayuda", "De 2 a 4 jugadores, 2 contra 2. Haz clic en un puesto libre para elegir tu bando; los vacíos son bots.", 24f,
                       new Vector2(0f, -92f), new Vector2(1100f, 40f), font, new Color(0.82f, 0.86f, 0.93f));
 
         // Crear o unirse
@@ -62,6 +62,14 @@ public class PantallaEnLinea : MonoBehaviour
             UIPixel.Colocar(slot, new Vector2(0.5f, 1f), new Vector2(x, y), new Vector2(500f, 66f));
             fondos[p] = slot.gameObject.AddComponent<Image>();
             UIPixel.Enmarcar(slot.gameObject, UIPixel.Borde);
+            int puesto = p;
+            Button elegir = slot.gameObject.AddComponent<Button>();
+            elegir.targetGraphic = fondos[p];
+            elegir.onClick.AddListener(() =>
+            {
+                AudioManager.Play(Sfx.Click);
+                PartidaEnLinea.ElegirPuesto(puesto);
+            });
             puestos[p] = UIPixel.Texto(slot, "Nombre", "", 30f, Vector2.zero, Vector2.zero, font);
             UIPixel.Estirar(puestos[p].rectTransform);
             puestos[p].verticalAlignment = VerticalAlignmentOptions.Middle;
@@ -116,15 +124,17 @@ public class PantallaEnLinea : MonoBehaviour
     void Refrescar()
     {
         bool enSala = red != null && (red.Conectado || red.SoyAnfitrion);
-        int yo = red != null && red.SoyAnfitrion ? 0 : PartidaEnLinea.MiPuesto;
+        int yo = PartidaEnLinea.MiPuesto;
         for (int p = 0; p < PartidaEnLinea.Puestos; p++)
         {
             string n = PartidaEnLinea.Nombres[p];
             bool persona = !string.IsNullOrEmpty(n);
             Color team = PartidaEnLinea.EquipoDe(p) == TeamId.Azul ? Cusco : Quito;
             fondos[p].color = persona ? new Color(team.r * 0.5f, team.g * 0.5f, team.b * 0.5f) : new Color(0.15f, 0.16f, 0.2f);
-            string label = persona ? $"<noparse>{n}</noparse>" : enSala ? "<color=#8C93A3>Bot (libre)</color>" : "<color=#5C6273>-</color>";
-            if (p == 0 && persona) label += " <size=70%><color=#FFD24A>(anfitrión)</color></size>";
+            string label = persona ? $"<noparse>{n}</noparse>"
+                         : enSala ? "<color=#8C93A3>Bot</color> <size=65%><color=#C9D3E6>(clic para sentarte)</color></size>"
+                         : "<color=#5C6273>-</color>";
+            if (persona && p == AnfitrionEn()) label += " <size=70%><color=#FFD24A>(anfitrión)</color></size>";
             if (persona && enSala && p == yo) label += " <size=70%><color=#7CFC8A>(tú)</color></size>";
             puestos[p].text = label;
         }
@@ -138,6 +148,10 @@ public class PantallaEnLinea : MonoBehaviour
                                             : "Comparte el código. Esperando jugadores...";
         }
     }
+
+    // El anfitrión es el único que no llegó por la red: si soy yo, es mi puesto; si no, el que no es de un invitado
+    // (desde la sala del invitado no se sabe, así que se marca el puesto que el anfitrión mandó primero con nombre)
+    int AnfitrionEn() => red != null && red.SoyAnfitrion ? PartidaEnLinea.MiPuesto : PartidaEnLinea.PuestoAnfitrion;
 
     void Esperar(string message)
     {

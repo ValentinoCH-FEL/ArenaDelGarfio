@@ -21,17 +21,17 @@ public class MainMenu : MonoBehaviour
         "<b>Clic izquierdo / Q</b>  Garfio      <b>Clic derecho / E</b>  Red (deja quieto, sin daño)\n" +
         "<b>Espacio</b>  Fase (intocable 1.5 s)      <b>F</b>  Escudo (refleja el garfio y aturde)\n" +
         "<b>B</b>  Tienda      <b>Esc</b>  Pausa      <b>V</b>  Control por voz\n\n" +
-        "<color=#FF8A8A><b>Jugador 2</b> (modo 2 Jugadores, Quito)</color>\n" +
-        "<b>Flechas</b>  Moverse y apuntar      <b>.</b>  Garfio      <b>,</b>  Red      <b>-</b>  Fase      <b>M</b>  Escudo  (o un mando)\n\n" +
+        "<color=#7CFC8A><b>Modos</b></color>  Historia (4 capítulos de la guerra real)  ·  Oleadas (3 vidas)  ·  Memoria (runas en orden)\n\n" +
         "<color=#F2BE3C><b>En línea</b></color>  Uno crea la sala y comparte el código; hasta 3 amigos lo escriben y pulsan Unirse.\n" +
         "<size=75%><color=#9AA6BD>Música: \"Thatched Villagers\" y \"Five Armies\" de Kevin MacLeod (incompetech.com), licencia CC BY 4.0</color></size>";
 
     static readonly string[] StepTitles = { "MODO DE JUEGO", "PERSONAJE", "DIFICULTAD", "MAPA" };
-    static readonly GameMode[] Modes = { GameMode.Clasico, GameMode.Versus };
+    static readonly GameMode[] Modes = { GameMode.Historia, GameMode.Oleadas, GameMode.Memoria };
     static readonly string[] ModeShort =
     {
-        "Tú y un aliado contra 2 bots en la campaña de 3 batallas. Gana una para abrir la siguiente.",
-        "Uno en cada orilla, en la misma PC. El jugador 2 usa las flechas o un mando.",
+        "La guerra civil inca batalla por batalla, de Tomebamba a Quipaipán. 4 capítulos.",
+        "Aguanta oleadas de soldados de Quito, cada vez más fuertes. 3 vidas: ¿hasta dónde llegas?",
+        "Las runas del río se encienden en orden: engánchalas con el garfio en el mismo orden.",
     };
     static readonly string[] DifficultyShort =
     {
@@ -54,6 +54,7 @@ public class MainMenu : MonoBehaviour
     TMP_Text tutorialBadge;
     int step;
     readonly List<Button>[] stepButtons = { new List<Button>(), new List<Button>(), new List<Button>(), new List<Button>() };
+    readonly List<Button> chapterButtons = new List<Button>(); // Paso 4 del modo Historia (en los otros modos: mapas)
 
     void Start()
     {
@@ -226,7 +227,9 @@ public class MainMenu : MonoBehaviour
 
     void Refresh()
     {
-        if (titleText != null) titleText.text = $"PASO {step + 1} DE 4  ·  {StepTitles[step]}";
+        bool history = GameSession.Mode == GameMode.Historia;
+        string stepTitle = step == 3 && history ? "CAPÍTULO" : StepTitles[step];
+        if (titleText != null) titleText.text = $"PASO {step + 1} DE 4  ·  {stepTitle}";
 
         // Resumen de lo que ya se eligió en los pasos anteriores
         if (difficultyText != null)
@@ -240,8 +243,8 @@ public class MainMenu : MonoBehaviour
 
         if (hintText != null)
             hintText.text = step != 3 ? "Elige una opción para continuar"
-                : GameSession.Mode == GameMode.Clasico ? "Gana cada batalla para abrir la siguiente"
-                : "Elige un mapa para empezar la batalla";
+                : history ? "Gana cada capítulo para abrir el siguiente. La historia real, en orden."
+                : "Elige un mapa para empezar";
 
         int[] selected = { System.Array.IndexOf(Modes, GameSession.Mode), GameSession.Character, GameManager.MenuDifficulty, -1 };
         for (int s = 0; s < stepButtons.Length; s++)
@@ -250,26 +253,52 @@ public class MainMenu : MonoBehaviour
             {
                 Button b = stepButtons[s][i];
                 if (b == null) continue;
-                b.gameObject.SetActive(s == step);
+                b.gameObject.SetActive(s == step && !(s == 3 && history));
                 if (s < 3) b.GetComponent<Image>().color = i == selected[s] ? Selected : Normal;
             }
         }
 
+        foreach (Button b in chapterButtons) if (b != null) b.gameObject.SetActive(step == 3 && history);
         RefreshLevels();
+        RefreshChapters();
     }
 
-    // Paso 4: tarjetas de los niveles. En Batalla los que faltan abrir salen con candado
+    // Paso 4 del modo Historia: los capítulos de la guerra; los que faltan abrir salen con candado
+    void RefreshChapters()
+    {
+        for (int i = 0; i < chapterButtons.Count; i++)
+        {
+            Button b = chapterButtons[i];
+            Niveles.Capitulo c = Niveles.Capitulos[i];
+            bool open = Niveles.EstaAbierto(i);
+            b.interactable = open;
+            b.GetComponent<Image>().color = open ? ChapterColors[i] : Locked;
+            SetCard(b, $"<size=60%>Capítulo {i + 1} · {c.anio}</size>\n{c.lugar}",
+                open ? $"{c.titulo}\n{c.enemigos} enemigos · {c.kills} kills por ronda" : $"BLOQUEADO\nGana el capítulo {i} para abrirlo.", 36f);
+            SetLock(b, open);
+        }
+    }
+
+    static readonly Color[] ChapterColors =
+    {
+        new Color(0.24f, 0.5f, 0.28f), new Color(0.35f, 0.55f, 0.75f), new Color(0.72f, 0.45f, 0.2f), new Color(0.6f, 0.2f, 0.22f),
+    };
+
+    // Paso 4 de Oleadas y Memoria: los mapas (todos abiertos)
     void RefreshLevels()
     {
         for (int i = 0; i < stepButtons[3].Count; i++)
         {
             Button b = stepButtons[3][i];
-            bool open = Niveles.EstaAbierto(i);
-            b.interactable = open;
-            b.GetComponent<Image>().color = open ? LevelColors[i] : Locked;
-            SetCard(b, $"Nivel {i + 1}\n<size=75%>{Niveles.Nombres[i]}</size>",
-                open ? $"{Niveles.Descripciones[i]}\nIA base: nivel {i + 2}" : $"BLOQUEADO\nGana el nivel {i} para abrirlo.", 40f);
+            b.interactable = true;
+            b.GetComponent<Image>().color = LevelColors[i];
+            SetCard(b, $"Mapa {i + 1}\n<size=75%>{Niveles.Nombres[i]}</size>", Niveles.Descripciones[i], 40f);
+        }
+    }
 
+    static void SetLock(Button b, bool open)
+    {
+        {
             Transform candado = b.transform.Find("Candado");
             if (candado == null && !open)
             {
@@ -368,12 +397,11 @@ public class MainMenu : MonoBehaviour
         float[] xs = { -410f, 0f, 410f };
         const float y = -150f;
 
-        // Paso 1: Batalla o 2 Jugadores (el tutorial y el modo en línea tienen su propio botón)
-        float[] modeXs = { -260f, 260f };
+        // Paso 1: Historia, Oleadas o Memoria (el tutorial y el modo en línea tienen su propio botón)
         for (int i = 0; i < Modes.Length; i++)
         {
             GameMode mode = Modes[i];
-            Button b = Clone(template, "Modo_" + i, new Vector2(modeXs[i], y), new Vector2(480f, 280f), () => SetMode(mode));
+            Button b = Clone(template, "Modo_" + i, new Vector2(xs[i], y), size, () => SetMode(mode));
             SetCard(b, GameSession.ModeName(mode), ModeShort[i], 40f);
             stepButtons[0].Add(b);
         }
@@ -412,6 +440,19 @@ public class MainMenu : MonoBehaviour
                 Place(arenas[i], new Vector2(xs[i], y), size);
                 stepButtons[3].Add(arenas[i]);
             }
+        }
+
+        // Capítulos del modo Historia
+        float[] cxs = { -483f, -161f, 161f, 483f };
+        for (int i = 0; i < Niveles.Capitulos.Length; i++)
+        {
+            int index = i;
+            Button chapter = Clone(template, "Capitulo_" + i, new Vector2(cxs[i], y), new Vector2(306f, 280f), () =>
+            {
+                AudioManager.Play(Sfx.Click);
+                Niveles.Jugar(index);
+            });
+            chapterButtons.Add(chapter);
         }
 
         Button back = FindButton(p, "Volver");

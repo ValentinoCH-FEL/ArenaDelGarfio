@@ -7,9 +7,8 @@ using UnityEngine.UI;
 public static class Portada
 {
     const string Integrantes =
-        "<size=80%><color=#F2BE3C>INTEGRANTES</color></size>\n" +
-        "Joel Ángel Ocaño Ore   ·   Felipe Valentino Calderón Hurtado\n" +
-        "Javier Josué Gómez   ·   Paulo Miguel Armijo Rojas";
+        "<size=80%><color=#F2BE3C>CREADO POR</color></size>\n" +
+        "Javier Josué Gómez";
 
     public static void Construir(Transform menu, TMP_FontAsset font)
     {
@@ -72,7 +71,7 @@ public static class Portada
             }
             var rt = (RectTransform)credits;
             rt.anchoredPosition = new Vector2(0f, 24f);
-            rt.sizeDelta = new Vector2(1700f, 130f);
+            rt.sizeDelta = new Vector2(1700f, 90f);
         }
 
         foreach (Button b in menu.GetComponentsInChildren<Button>(true)) UIPixel.Estilizar(b);

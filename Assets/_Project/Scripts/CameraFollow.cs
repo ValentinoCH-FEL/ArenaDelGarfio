@@ -11,7 +11,6 @@ public class CameraFollow : MonoBehaviour
     static CameraFollow instance;
     float shakeUntil;
     float shakeStrength;
-    Vector3 fixedPosition;
 
     void Awake()
     {
@@ -27,21 +26,13 @@ public class CameraFollow : MonoBehaviour
         if (cam != null)
         {
             cam.orthographic = true;
-            cam.orthographicSize = GameSession.Mode == GameMode.Versus ? 15.5f : 12.5f;
+            cam.orthographicSize = 12.5f;
             cam.nearClipPlane = 0.3f;
             cam.farClipPlane = 60f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.11f, 0.09f, 0.07f);
         }
 
-        // Con 2 jugadores en la misma pantalla la cámara queda fija y muestra toda la arena
-        if (GameSession.Mode == GameMode.Versus)
-        {
-            target = null;
-            transform.SetPositionAndRotation(new Vector3(0f, 30f, 0f), Quaternion.Euler(90f, 0f, 0f));
-            fixedPosition = transform.position;
-            return;
-        }
 
         // Sigue siempre al jugador de esta PC (en linea, el invitado no es el personaje que trae la escena)
         Unit player = Unit.FindPlayer();
@@ -69,8 +60,8 @@ public class CameraFollow : MonoBehaviour
 
     void LateUpdate()
     {
-        if (target == null && fixedPosition == Vector3.zero) return;
-        Vector3 desired = target != null ? FramePoint() : fixedPosition;
+        if (target == null) return;
+        Vector3 desired = FramePoint();
         transform.position = target != null ? Vector3.Lerp(transform.position, desired, smooth * Time.deltaTime) : desired;
 
         if (Time.unscaledTime < shakeUntil && Time.timeScale > 0f)

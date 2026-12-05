@@ -27,6 +27,7 @@ public class Rune : MonoBehaviour
     public string DisplayName => Names[(int)Type];
 
     Vector3 basePosition;
+    Color baseColor;
 
     void OnEnable() { Active.Add(this); }
     void OnDisable() { Active.Remove(this); }
@@ -38,10 +39,16 @@ public class Rune : MonoBehaviour
         SetColor(Colors[(int)type]);
     }
 
-    // Cada tipo de runa tiene su color
+    // Cada tipo de runa tiene su color; en el modo Memoria se encienden al mostrar la secuencia
     public void SetColor(Color color)
     {
+        baseColor = color;
         ApplyColor(color);
+    }
+
+    public void SetHighlight(Color color, bool on)
+    {
+        ApplyColor(on ? color : baseColor);
     }
 
     // La runa en pixel art (chakana) es un sprite; si fuera un modelo se pinta su material

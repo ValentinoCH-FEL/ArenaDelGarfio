@@ -35,6 +35,9 @@ public class ComandosVoz : MonoBehaviour
         { "abajo izquierda", new Vector2(-1, -1) }, { "abajo derecha", new Vector2(1, -1) },
     };
 
+    const string AyudaMemoria = "\n<b>Memoria:</b> celeste · rosa · amarilla · café · morada · naranja";
+    static readonly string[] RuneWords = { "celeste", "rosa", "amarilla", "café", "morada", "naranja" };
+
     static readonly string[] Numbers = { "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho" };
 
     Dictionary<string, Action> commands;
@@ -179,7 +182,7 @@ public class ComandosVoz : MonoBehaviour
             { "pausa", () => { if (!PartidaEnLinea.Activa) FindAnyObjectByType<PauseMenu>()?.Pause(); } },
             { "continuar", () => { var p = FindAnyObjectByType<PauseMenu>(); if (p != null && p.IsOpen) p.Resume(); } },
             { "reintentar", () => { if (GameOver) FindAnyObjectByType<GameOverUI>()?.Retry(); } },
-            { "siguiente", () => { if (GameOver && Niveles.Siguiente != null && GameObject.Find("Siguiente") != null) SceneLoader.Load(Niveles.Siguiente); } },
+            { "siguiente", () => { if (GameOver && Niveles.HaySiguiente && GameObject.Find("Siguiente") != null) Niveles.JugarSiguiente(); } },
             { "menú", () => { var gm = GameManager.Instance; if (gm != null && (gm.IsPaused || GameOver)) SceneLoader.Load("MainMenu"); } },
         };
 
@@ -195,6 +198,17 @@ public class ComandosVoz : MonoBehaviour
         {
             int index = i;
             commands["comprar " + Numbers[i]] = () => { if (ShopUI.IsOpen) FindAnyObjectByType<ShopUI>()?.Comprar(index); };
+        }
+
+        // Modo Memoria: decir el color engancha esa runa
+        for (int i = 0; i < RuneWords.Length; i++)
+        {
+            int index = i;
+            commands[RuneWords[i]] = () =>
+            {
+                if (MemoryMode.Instance != null && HookRune(MemoryMode.Instance.RunaDeColor(index)))
+                    VozControl.Pulsar(VozControl.Boton.Garfio);
+            };
         }
     }
 
@@ -265,6 +279,11 @@ public class ComandosVoz : MonoBehaviour
         UIPixel.Estirar(help.rectTransform);
         help.margin = new Vector4(14f, 8f, 14f, 8f);
         help.alignment = TextAlignmentOptions.TopLeft;
+        if (GameSession.Mode == GameMode.Memoria)
+        {
+            help.text += AyudaMemoria;
+            box.sizeDelta = new Vector2(780f, 200f);
+        }
 
         title = UIPixel.Texto(canvas.transform, "Estado", "", 24f, Vector2.zero, new Vector2(900f, 34f), null);
         UIPixel.Colocar(title.rectTransform, new Vector2(0f, 0f), new Vector2(20f, 150f), new Vector2(900f, 34f));

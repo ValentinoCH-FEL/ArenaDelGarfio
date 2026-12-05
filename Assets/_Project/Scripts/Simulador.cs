@@ -46,7 +46,7 @@ public class Simulador : MonoBehaviour
     {
         Application.targetFrameRate = -1;
         Time.captureDeltaTime = 1f / 50f;   // Cada cuadro avanza 20 ms de juego, sin importar el tiempo real
-        GameSession.Mode = GameMode.Clasico;
+        GameSession.Mode = GameMode.Historia;
         GameSession.Character = 0;
         SceneManager.LoadScene(escena);
         yield return null;
